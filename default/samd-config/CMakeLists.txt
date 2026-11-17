@@ -17,6 +17,7 @@ register_fprime_config(
         "${CMAKE_CURRENT_LIST_DIR}/StaticPrmDbConfig.hpp"
         "${CMAKE_CURRENT_LIST_DIR}/PrmStorageConfig.hpp"
         "${CMAKE_CURRENT_LIST_DIR}/FatalHandlerConfig.hpp"
+        "${CMAKE_CURRENT_LIST_DIR}/QueueConfig.hpp"
     DEPENDS
         Fw_Types
     INTERFACE
