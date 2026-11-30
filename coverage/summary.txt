@@ -21,7 +21,7 @@ lib/fprime-samd/fprime-samd/Drv/Types/Sercom.cpp
 lib/fprime-samd/fprime-samd/Drv/Types/ThinBuffer.cpp
                                               11      11   100%
 lib/fprime-samd/fprime-samd/Drv/UsartDriver/UsartDriver.cpp
-                                             168     158    94%   185-186,207-208,211-212,225-226,245-246
+                                             167     157    94%   186-187,208-209,212-213,226-227,246-247
 lib/fprime-samd/fprime-samd/Drv/UsartDriver/UsartDriver.hpp
                                                2       2   100%
 lib/fprime-samd/fprime-samd/Svc/FatalHandler/FatalHandler.cpp
@@ -67,5 +67,5 @@ lib/fprime-samd/fprime-samd/Svc/Types/PrmRecord.cpp
 lib/fprime-samd/fprime-samd/Svc/Types/PrmRecord.hpp
                                                6       6   100%
 ------------------------------------------------------------------------------
-TOTAL                                       2194    2140    97%
+TOTAL                                       2193    2139    97%
 ------------------------------------------------------------------------------

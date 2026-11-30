@@ -3,7 +3,7 @@
 ==============================================================================
 PASSED  fprime-samd_Drv_SystemInfo_ut_exe  (0.03s)
 ==============================================================================
-[STest::Random] Generated seed 738342 from system time
+[STest::Random] Generated seed 28609 from system time
 [==========] Running 6 tests from 1 test suite.
 [----------] Global test environment set-up.
 [----------] 6 tests from Nominal
@@ -31,9 +31,9 @@ PASSED  fprime-samd_Drv_SystemInfo_ut_exe  (0.03s)
 [       OK ] Nominal.testResetCommand (0 ms)
 [ RUN      ] Nominal.testResetCommandRepeated
 [       OK ] Nominal.testResetCommandRepeated (0 ms)
-[----------] 6 tests from Nominal (3 ms total)
+[----------] 6 tests from Nominal (2 ms total)
 
 [----------] Global test environment tear-down
-[==========] 6 tests from 1 test suite ran. (3 ms total)
+[==========] 6 tests from 1 test suite ran. (2 ms total)
 [  PASSED  ] 6 tests.
 
