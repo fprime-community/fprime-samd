@@ -4,7 +4,6 @@
 // ======================================================================
 #include "Mutex.hpp"
 #include <sam.h>
-#include "Os/Mutex.hpp"
 
 namespace Os {
 namespace Samd21 {

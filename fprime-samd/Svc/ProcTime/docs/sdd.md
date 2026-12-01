@@ -21,8 +21,8 @@ to any external (wall clock) time.
 On each `getTime` call the component reads `Os::RawTime::now()` and returns its interval from a
 default-constructed `Os::RawTime` (the clock's zero point) as an `Fw::Time` with context `0`.
 
-On SAMD21, `Os::RawTime` is compile-time aliased to `Samd21::RawTime` (see
-`default/samd-config/OsSelection.hpp`), which is backed by `Samd21.RtcDriver`. The clock
+On SAMD21, the platform chooses `Os_RawTime_Samd21`, which selects `Samd21::RawTime` as the
+implementation of `Os::RawTime` (see `Drv/RtcDriver/selection/RawTimeSelection.hpp`) and is backed by `Samd21.RtcDriver`. The clock
 therefore counts from when the RTC was configured, at the RTC driver's tick resolution plus
 its sub-tick counter.
 

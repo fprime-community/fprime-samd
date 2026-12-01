@@ -5,7 +5,7 @@
 #ifndef OS_DRV_RTC_RAWTIME_HPP
 #define OS_DRV_RTC_RAWTIME_HPP
 
-#include "Os/RawTimeInterface.hpp"
+#include <Os/Interfaces/RawTimeInterface.hpp>
 
 namespace Os {
 namespace Samd21 {
@@ -23,8 +23,8 @@ Fw::TimeInterval timeInterval(const Samd21RawTimeHandle& a, const Samd21RawTimeH
 
 //! \brief RTC-backed implementation of Os::RawTime
 //!
-//! Compile-time selected as Os::RawTime (see samd-config/OsSelection.hpp) rather than wrapped by
-//! Os::DelegateRawTime, so it is only usable on the Samd21 platform.
+//! Selected as Os::RawTime by choosing Os_RawTime_Samd21 (see selection/RawTimeSelection.hpp). It reads the RTC
+//! hardware, so it is only usable on the Samd21 platform.
 //!
 class RawTime final : public RawTimeInterface {
   public:
@@ -67,7 +67,7 @@ class RawTime final : public RawTimeInterface {
     //! \param other The other RawTimeHandle to compare against.
     //! \param interval Output parameter to store the calculated time interval.
     //! \return Status indicating the result of the operation.
-    Status getTimeInterval(const Os::RawTime& other, Fw::TimeInterval& interval) const override;
+    Status getTimeInterval(const RawTimeInterface& other, Fw::TimeInterval& interval) const override;
 
     //! \brief Serialize the contents of the RawTimeInterface object into a buffer.
     //!
