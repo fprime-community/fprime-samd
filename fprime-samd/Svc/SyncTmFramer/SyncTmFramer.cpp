@@ -76,9 +76,9 @@ void SyncTmFramer::comPacketIn_handler(FwIndexType portNum, Fw::ComBuffer& packe
         // Version 0, type TM, no secondary header
         Svc::Ccsds::SpacePacketHeader spHeader;
         spHeader.set_packetIdentification(apid);
-        spHeader.set_packetSequenceControl(
-            static_cast<U16>((TmFrameLayout::SEQUENCE_FLAGS_UNSEGMENTED << Svc::Ccsds::SpacePacketSubfields::SeqFlagsOffset) |
-                             (this->m_seqCount & Svc::Ccsds::SpacePacketSubfields::SeqCountMask)));
+        spHeader.set_packetSequenceControl(static_cast<U16>(
+            (TmFrameLayout::SEQUENCE_FLAGS_UNSEGMENTED << Svc::Ccsds::SpacePacketSubfields::SeqFlagsOffset) |
+            (this->m_seqCount & Svc::Ccsds::SpacePacketSubfields::SeqCountMask)));
         spHeader.set_packetDataLength(static_cast<U16>(size - 1));
         (void)ser.serializeFrom(spHeader);
 

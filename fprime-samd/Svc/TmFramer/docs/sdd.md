@@ -86,8 +86,8 @@ Sizes in between (1 to 6 B short of `MAX_PACKET_SIZE`) and sizes above `MAX_PACK
 - `bufferPacketIn`: the size is checked with `FW_ASSERT` before any state changes. Callers should
   send packets of `MAX_PACKET_SIZE` or at most `MAX_PADDED_PACKET_SIZE` bytes.
 
-Every packet must also be at least `sizeof(FwPacketDescriptorType)` (2 B), since its APID is read
-from those bytes. A shorter `comPacketQueueIn` packet is dropped and counted in `DroppedPackets`;
+Every packet must also be at least `sizeof(FwPacketDescriptorType)` bytes (1 or 2, depending on
+the project's `ComCfg.fpp`), since its APID is read from those bytes. A shorter `comPacketQueueIn` packet is dropped and counted in `DroppedPackets`;
 `Fw.Com` cannot report an error, and a malformed packet must not stop the downlink. A shorter
 `bufferPacketIn` packet asserts, like any other size that can never be sent.
 

@@ -20,7 +20,9 @@ static constexpr FwSizeType TM_HEADER_SIZE = 6;
 static constexpr FwSizeType SP_HEADER_SIZE = 6;
 static constexpr FwSizeType FECF_SIZE = 2;
 static constexpr FwSizeType MAX_PACKET = FRAME_SIZE - TM_HEADER_SIZE - FECF_SIZE - SP_HEADER_SIZE;
-static constexpr U16 IDLE_APID = 0x7FF;
+// From the config, not 0x7FF: a project with a U8 FwPacketDescriptorType cannot use the standard
+// all-ones 11-bit idle APID
+static constexpr U16 IDLE_APID = static_cast<U16>(ComCfg::Apid::SPP_IDLE_PACKET);
 static constexpr U8 IDLE_BYTE = 0x44;
 static constexpr U8 VCID = 1;
 
@@ -82,8 +84,9 @@ void SyncTmFramerTester::fillPacket(Fw::ComBuffer& packet, FwSizeType size, FwPa
         bytes[i] = static_cast<U8>(STest::Pick::lowerUpper(0, 0xFF));
     }
     if (size >= sizeof(FwPacketDescriptorType)) {
-        bytes[0] = static_cast<U8>(descriptor >> 8);
-        bytes[1] = static_cast<U8>(descriptor & 0xFF);
+        // Serialized the way Fw::ComPacket writes it, at whatever width the config gives it
+        Fw::ExternalSerializeBuffer serializer(bytes, sizeof(FwPacketDescriptorType));
+        ASSERT_EQ(serializer.serializeFrom(descriptor), Fw::FW_SERIALIZE_OK);
     }
     packet.resetSer();
     ASSERT_EQ(packet.serializeFrom(bytes, size, Fw::Serialization::OMIT_LENGTH), Fw::FW_SERIALIZE_OK);
@@ -117,7 +120,12 @@ void SyncTmFramerTester::assertFrame(FwSizeType offset, const Fw::ComBuffer& pac
 
     // Space Packet carrying the packet
     const FwSizeType sp = offset + TM_HEADER_SIZE;
-    const FwPacketDescriptorType descriptor = this->streamU16(sp + SP_HEADER_SIZE);
+    // Leading FwPacketDescriptorType of the packet, big-endian at whatever width the config gives it
+    FwPacketDescriptorType descriptor = 0;
+    for (FwSizeType i = 0; i < sizeof(FwPacketDescriptorType); i++) {
+        descriptor = static_cast<FwPacketDescriptorType>((static_cast<U32>(descriptor) << 8) |
+                                                         this->m_stream[sp + SP_HEADER_SIZE + i]);
+    }
     EXPECT_EQ(this->streamU16(sp), static_cast<U16>(descriptor & 0x7FF)) << "version 0, TM, no sec hdr, APID";
     EXPECT_EQ(this->streamU16(sp + 2), static_cast<U16>(0xC000 | (seqCount & 0x3FFF))) << "seq flags and count";
     EXPECT_EQ(this->streamU16(sp + 4), static_cast<U16>(size - 1)) << "packet data length";
@@ -249,12 +257,13 @@ void SyncTmFramerTester::testRejectedSizes() {
         ASSERT_FALSE(SyncTmFramer::canFrame(MAX_PACKET - gap)) << "remainder " << gap;
     }
 
-    // Through the port, for the sizes a ComBuffer can hold
+    // Through the port, for the sizes a ComBuffer can hold: every size shorter than a descriptor
     Fw::ComBuffer packet;
-    fillPacket(packet, 1, 0);
-    this->sendPacket(packet);
-    packet.resetSer();
-    this->sendPacket(packet);
+    for (FwSizeType size = 0; size < MIN_PACKET_SIZE; size++) {
+        fillPacket(packet, size, 0);
+        ASSERT_EQ(packet.getSize(), size);
+        this->sendPacket(packet);
+    }
     ASSERT_from_drvSendOut_SIZE(0);
     ASSERT_EQ(this->m_streamSize, 0U);
 }
@@ -279,8 +288,9 @@ void SyncTmFramerTester::testDriverErrorIgnored() {
 }
 
 void SyncTmFramerTester::testUnconnected() {
-    REQUIREMENT("SAMD21-SYNCTMFRAMER-007: SyncTmFramer shall do nothing, without asserting, when drvSendOut is "
-                "not connected");
+    REQUIREMENT(
+        "SAMD21-SYNCTMFRAMER-007: SyncTmFramer shall do nothing, without asserting, when drvSendOut is "
+        "not connected");
 
     SyncTmFramer unconnected("unconnected");
     unconnected.init(TEST_INSTANCE_ID);

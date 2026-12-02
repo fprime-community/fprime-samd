@@ -390,15 +390,21 @@ void TmFramerTester ::testBufferPacketBackpressure() {
 }
 
 void TmFramerTester ::testComPacketTooShort() {
-    // 0 B and 1 B packets cannot carry the 2 B FwPacketDescriptorType their APID comes from
-    static_assert(sizeof(FwPacketDescriptorType) == 2, "test assumes a 2 B descriptor");
-    Fw::ComBuffer empty;
-    this->invoke_to_comPacketQueueIn(0, empty, 0);
-    Fw::ComBuffer oneByte;
+    // Every size from 0 B up to one byte short of FwPacketDescriptorType (whatever width the
+    // config gives it) cannot carry the descriptor its APID comes from
     const U8 byte = 0x01;
-    ASSERT_EQ(oneByte.serializeFrom(&byte, sizeof(byte), Fw::Serialization::OMIT_LENGTH), Fw::FW_SERIALIZE_OK);
-    this->invoke_to_comPacketQueueIn(0, oneByte, 0);
-    ASSERT_EQ(this->component.m_droppedPackets, 2U);
+    U32 expectedDrops = 0;
+    for (FwSizeType size = 0; size < sizeof(FwPacketDescriptorType); size++) {
+        Fw::ComBuffer shortBuffer;
+        for (FwSizeType i = 0; i < size; i++) {
+            ASSERT_EQ(shortBuffer.serializeFrom(&byte, sizeof(byte), Fw::Serialization::OMIT_LENGTH),
+                      Fw::FW_SERIALIZE_OK);
+        }
+        ASSERT_EQ(shortBuffer.getSize(), size);
+        this->invoke_to_comPacketQueueIn(0, shortBuffer, 0);
+        expectedDrops++;
+        ASSERT_EQ(this->component.m_droppedPackets, expectedDrops) << "size " << size;
+    }
 
     // Nothing was framed: the next packet is alone in its frame with sequence count 0, and
     // the frame holds only that packet followed by the idle packet
@@ -411,11 +417,11 @@ void TmFramerTester ::testComPacketTooShort() {
     ASSERT_EQ(getSpacePacketSeqCount(frameData, 0), 0);
     const FwSizeType idleOffset = Svc::Ccsds::SpacePacketHeader::SERIALIZED_SIZE + size;
     ASSERT_EQ(getSpacePacketApid(frameData, idleOffset), static_cast<U16>(ComCfg::Apid::SPP_IDLE_PACKET));
-    ASSERT_TLM_DroppedPackets(0, 2);
+    ASSERT_TLM_DroppedPackets(0, expectedDrops);
 }
 
 void TmFramerTester ::testBufferPacketTooShort() {
-    U8 bytes[sizeof(FwPacketDescriptorType)] = {0, 0};
+    U8 bytes[sizeof(FwPacketDescriptorType)] = {};
     for (FwSizeType size = 0; size < sizeof(FwPacketDescriptorType); size++) {
         Fw::Buffer buffer(bytes, size);
         ASSERT_DEATH_IF_SUPPORTED(this->invoke_to_bufferPacketIn(0, buffer), "Assert:") << "size " << size;
@@ -481,10 +487,14 @@ Fw::ComBuffer TmFramerTester ::makeComBuffer(ComCfg::Apid apid, FwSizeType size,
 }
 
 void TmFramerTester ::makePacketBytes(U8* dest, ComCfg::Apid apid, FwSizeType size, U8 fillValue) {
-    // Same layout as makeComBuffer: big-endian FwPacketDescriptorType, then fill bytes
+    // Same layout as makeComBuffer: FwPacketDescriptorType (serialized at whatever width the
+    // config gives it), then fill bytes
     FW_ASSERT(size >= sizeof(FwPacketDescriptorType), static_cast<FwAssertArgType>(size));
-    dest[0] = static_cast<U8>(static_cast<U16>(apid) >> 8);
-    dest[1] = static_cast<U8>(static_cast<U16>(apid) & 0xFF);
+    Fw::ExternalSerializeBuffer serializer(dest, size);
+    Fw::SerializeStatus status = serializer.serializeFrom(static_cast<FwPacketDescriptorType>(apid));
+    FW_ASSERT(status == Fw::FW_SERIALIZE_OK, status);
+    FW_ASSERT(serializer.getSize() == sizeof(FwPacketDescriptorType),
+              static_cast<FwAssertArgType>(serializer.getSize()));
     for (FwSizeType i = sizeof(FwPacketDescriptorType); i < size; i++) {
         dest[i] = fillValue;
     }
