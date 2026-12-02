@@ -10,6 +10,18 @@ module Svc {
 
 module Samd21 {
 
+    @ A framer's answer to a packet offered on a PacketQueue port
+    enum PacketQueueStatus : U8 {
+        QUEUED @< Copied into a frame; the caller may reuse the buffer
+        BUSY @< No frame buffer free; nothing was copied. Offer the same packet again later.
+    }
+
+    @ Offer one packet (leading FwPacketDescriptorType) to a framer. The bytes are copied
+    @ before the call returns, so the caller always keeps the buffer.
+    port PacketQueue(
+        ref data: Fw.Buffer @< Packet bytes
+    ) -> PacketQueueStatus
+
     @ Transfer a run of parameter store bytes to or from persistent storage.
     @ Completion is reported asynchronously with a Drv.ByteStreamData carrying the same buffer.
     port PrmTransfer(

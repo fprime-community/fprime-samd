@@ -28,8 +28,8 @@ class TmFramerTester final : public TmFramerGTestBase {
     // Construction and destruction
     // ----------------------------------------------------------------------
 
-    //! Construct object TmFramerTester
-    TmFramerTester();
+    //! Construct object TmFramerTester, signalling drvConnected unless `connectDriver` is false
+    explicit TmFramerTester(bool connectDriver = true);
 
     //! Destroy object TmFramerTester
     ~TmFramerTester();
@@ -75,6 +75,35 @@ class TmFramerTester final : public TmFramerGTestBase {
     //! rather than silently sharing another APID's sequence count
     void testApidTrackingOverflow();
 
+    //! Test that bufferPacketIn frames the same bytes exactly as comPacketQueueIn does
+    void testBufferPacketMatchesComPacket();
+
+    //! Test that a maximum-size bufferPacketIn packet fills a frame's data field exactly
+    void testBufferPacketFillsFrame();
+
+    //! Test that a bufferPacketIn packet larger than one frame's data field asserts
+    void testBufferPacketTooLarge();
+
+    //! Test that a bufferPacketIn packet 1 to 6 B short of a full data field (a remainder no
+    //! idle packet fits) asserts, and that one idle packet shorter is accepted and padded
+    void testBufferPacketDeadZone();
+
+    //! Test that a bufferPacketIn packet finding both frame buffers in flight gets BUSY (not
+    //! dropped or counted) and is taken once a buffer returns
+    void testBufferPacketBackpressure();
+
+    //! Test that a comPacketQueueIn packet shorter than FwPacketDescriptorType is dropped and
+    //! counted, not framed, and leaves framing of later packets unchanged
+    void testComPacketTooShort();
+
+    //! Test that a bufferPacketIn packet shorter than FwPacketDescriptorType asserts
+    void testBufferPacketTooShort();
+
+    //! Test that before drvConnected a full frame is held, not sent: further comPacketQueueIn
+    //! packets are dropped and counted, bufferPacketIn packets get BUSY, and the held frame
+    //! goes out on the first schedIn after drvConnected
+    void testFullFrameBeforeConnected();
+
   private:
     // ----------------------------------------------------------------------
     // Helper functions
@@ -89,6 +118,12 @@ class TmFramerTester final : public TmFramerGTestBase {
     //! Build a ComBuffer with a leading APID descriptor (as Fw::ComPacket::serializeBase()
     //! would write) followed by `size` payload bytes of `fillValue`.
     Fw::ComBuffer makeComBuffer(ComCfg::Apid apid, FwSizeType size, U8 fillValue = 0xAA);
+
+    //! Write the same bytes makeComBuffer() would into `dest` (descriptor + fill)
+    void makePacketBytes(U8* dest, ComCfg::Apid apid, FwSizeType size, U8 fillValue);
+
+    //! Bytes in one TM frame's data field
+    static FwSizeType dataFieldCapacity();
 
     //! Send a packet through comPacketQueueIn
     void sendPacket(ComCfg::Apid apid, FwSizeType size, U8 fillValue = 0xAA);
