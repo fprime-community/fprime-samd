@@ -19,7 +19,7 @@
 // \brief definitions for Samd21Os::Mutex
 // ======================================================================
 
-#include "Os/Mutex.hpp"
+#include <Os/Interfaces/MutexInterface.hpp>
 
 #ifndef Samd21Os_Os_Mutex_HPP
 #define Samd21Os_Os_Mutex_HPP

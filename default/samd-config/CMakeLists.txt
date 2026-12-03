@@ -1,11 +1,3 @@
-if(FPRIME_PLATFORM STREQUAL "Samd21")
-    set(SAMD21_ONLY_CFG_OVERRIDES
-        CONFIGURATION_OVERRIDES "${CMAKE_CURRENT_LIST_DIR}/OsSelection.hpp"
-    )
-else()
-    set(SAMD21_ONLY_CFG_OVERRIDES "")
-endif()
-
 register_fprime_config(
         config-fprime-samd
     AUTOCODER_INPUTS
@@ -25,7 +17,6 @@ register_fprime_config(
         "${CMAKE_CURRENT_LIST_DIR}/StaticPrmDbConfig.hpp"
         "${CMAKE_CURRENT_LIST_DIR}/PrmStorageConfig.hpp"
         "${CMAKE_CURRENT_LIST_DIR}/FatalHandlerConfig.hpp"
-    ${SAMD21_ONLY_CFG_OVERRIDES}
     DEPENDS
         Fw_Types
     INTERFACE

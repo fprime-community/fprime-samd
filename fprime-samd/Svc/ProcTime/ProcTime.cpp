@@ -9,7 +9,6 @@
 #include "Fw/Time/TimeInterval.hpp"
 #include "Fw/Types/Assert.hpp"
 #include "Os/RawTime.hpp"
-#include "config/OsSelection.hpp"
 
 namespace Samd21 {
 

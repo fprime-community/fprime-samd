@@ -4,7 +4,7 @@
 // ======================================================================
 #ifndef OS_Stub_Console_HPP
 #define OS_Stub_Console_HPP
-#include <Os/Console.hpp>
+#include <Os/Interfaces/ConsoleInterface.hpp>
 namespace Os {
 namespace Samd21 {
 

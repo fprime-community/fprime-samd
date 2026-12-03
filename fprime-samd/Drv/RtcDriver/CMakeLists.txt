@@ -37,34 +37,11 @@ register_fprime_library(
         config-fprime-samd
 )
 
-# Os::RawTime is compile-time aliased directly to Samd21::RawTime (see
-# default/samd-config/OsSelection.hpp). The implementation module below only exists to satisfy
-# Os_RawTime's REQUIRES_IMPLEMENTATIONS; its getDelegate() goes unused since the alias bypasses it.
-# Samd21::RawTime relies on that alias, so it is only built where the alias applies.
+# Samd21::RawTime reads the RTC hardware, so it is only built (and selectable as Os::RawTime) on the SAMD21 platform
 if (FPRIME_PLATFORM STREQUAL "Samd21")
-    register_fprime_module(
-          Os_RawTime_Samd21_Implementation
-        SOURCES
-            "${CMAKE_CURRENT_LIST_DIR}/RawTime.cpp"
-        HEADERS
-            "${CMAKE_CURRENT_LIST_DIR}/RawTime.hpp"
-        DEPENDS
-            Fw_Time
-            Fw_Types
-            Os_RawTime
-    )
-
-    register_fprime_implementation(
-        Os_RawTime_Samd21
-      IMPLEMENTS
-        Os_RawTime
-      DEPENDS
-        Os_RawTime_Samd21_Implementation
-      INTERFACE
-    )
+    register_os_implementation("RawTime" Samd21)
 endif()
 
-# Disable LTO for ISR file to ensure RTC_Handler ISR is not optimized away
 if (SAMD21_LTO)
     set_source_files_properties(
         "${CMAKE_CURRENT_LIST_DIR}/RtcDriverIsr.cpp"
