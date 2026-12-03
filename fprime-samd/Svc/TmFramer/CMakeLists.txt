@@ -17,6 +17,10 @@ register_fprime_library(
         "${CMAKE_CURRENT_LIST_DIR}/TmFramer.cpp"
   DEPENDS
       Svc_Ccsds_Types
+      Svc_Ccsds_Utils
+      fprime-samd_Drv_Types
+      fprime-samd_Svc_TmFrameLayout
+      fprime-samd_Svc_Types
       config-fprime-samd
 )
 
@@ -30,5 +34,9 @@ register_fprime_ut(
     DEPENDS
         STest
         Svc_Ccsds_Types
+        Svc_Ccsds_Utils
+        fprime-samd_Drv_Types
+        fprime-samd_Svc_TmFrameLayout
+        fprime-samd_Svc_Types
     UT_AUTO_HELPERS
 )

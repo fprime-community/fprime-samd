@@ -13,6 +13,15 @@ module Samd21 {
         @ Input port that handles downlink packets
         sync input port comPacketQueueIn: Fw.Com
 
+        @ Input port that handles downlink packets too large for an Fw.Com buffer, e.g. file
+        @ downlink. A packet must be either exactly one TM frame data field minus a Space Packet
+        @ header, or at least an idle packet (7 B) smaller than that: a size in between leaves
+        @ a remainder nothing can fill, and asserts (TmFrameLayout::fitsInOneFrame). The bytes
+        @ are copied into the frame before the call returns, so the caller keeps ownership of
+        @ the buffer. Unlike comPacketQueueIn, a packet that finds both frame buffers in flight
+        @ is not dropped: BUSY is returned and the caller offers it again later.
+        sync input port bufferPacketIn: PacketQueue
+
         @ Signal from the driver that it is ready
         sync input port drvConnected: Drv.ByteStreamReady
 
@@ -25,7 +34,9 @@ module Samd21 {
         import Fw.Channel
         time get port timeGetOut
 
-        @ Number of dropped packets
+        @ Number of comPacketQueueIn packets dropped: no frame buffer free (both in flight, or
+        @ the active frame full before drvConnected), or shorter than FwPacketDescriptorType.
+        @ bufferPacketIn packets are refused with BUSY instead, and not counted.
         telemetry DroppedPackets: U32 update on change
 
         @ Number of times a distinct APID could not be tracked because

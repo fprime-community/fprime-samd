@@ -8,27 +8,22 @@
 #include "Fw/Com/ComBuffer.hpp"
 #include "Fw/Types/Assert.hpp"
 #include "Svc/Ccsds/Utils/CRC16.hpp"
+#include "Svc/Ccsds/Utils/IdlePacket.hpp"
+#include "fprime-samd/Drv/Types/CriticalSection.hpp"
+#include "fprime-samd/Svc/TmFrameLayout/TmFrameLayout.hpp"
 #include "samd-config/FramerConfig.hpp"
 
 namespace Samd21 {
 
-// Out-of-class definition required pre-C++17 for any ODR-use of a static constexpr member
-constexpr U8 TmFramer::IDLE_DATA_PATTERN;
+// Frame layout shared with Samd21::SyncTmFramer (Svc/TmFrameLayout/TmFrameLayout.hpp)
+static constexpr FwSizeType TM_DATA_FIELD_CAPACITY = TmFrameLayout::DATA_FIELD_SIZE;
+static constexpr FwSizeType IDLE_SPACE_PACKET_MIN_SIZE = Svc::Ccsds::Utils::IdlePacket::MIN_SIZE;
 
-static_assert(ComCfg::TmFrameFixedSize > Svc::Ccsds::TMHeader::SERIALIZED_SIZE + Svc::Ccsds::TMTrailer::SERIALIZED_SIZE,
-              "ComCfg::TmFrameFixedSize too small to hold TMHeader + TMTrailer");
-
-static constexpr FwSizeType TM_DATA_FIELD_CAPACITY =
-    ComCfg::TmFrameFixedSize - (Svc::Ccsds::TMHeader::SERIALIZED_SIZE + Svc::Ccsds::TMTrailer::SERIALIZED_SIZE);
-
-static constexpr FwSizeType IDLE_SPACE_PACKET_MIN_SIZE = Svc::Ccsds::SpacePacketHeader::SERIALIZED_SIZE + 1;
-static constexpr FwSizeType MAX_SINGLE_SPACE_PACKET_SIZE =
-    Svc::Ccsds::SpacePacketHeader::SERIALIZED_SIZE + FW_COM_BUFFER_MAX_SIZE;
-static_assert(TM_DATA_FIELD_CAPACITY < MAX_SINGLE_SPACE_PACKET_SIZE ||
-                  (TM_DATA_FIELD_CAPACITY - MAX_SINGLE_SPACE_PACKET_SIZE) == 0 ||
-                  (TM_DATA_FIELD_CAPACITY - MAX_SINGLE_SPACE_PACKET_SIZE) >= IDLE_SPACE_PACKET_MIN_SIZE,
-              "FW_COM_BUFFER_MAX_SIZE vs ComCfg::TmFrameFixedSize can leave an unfillable "
-              "single-packet remainder on an empty TM frame buffer");
+// comPacketQueueIn cannot refuse a packet, so every ComBuffer size must fit one frame by itself.
+// queuePacket() flushes before any packet that would leave an unfillable remainder in a
+// partly-full frame, so this is the only case that check cannot fix.
+static_assert(TmFrameLayout::fitsInOneFrame(FW_COM_BUFFER_MAX_SIZE),
+              "FW_COM_BUFFER_MAX_SIZE vs ComCfg::TmFrameFixedSize: a full ComBuffer cannot go in one TM frame");
 
 // ----------------------------------------------------------------------
 // Component construction and destruction
@@ -59,15 +54,46 @@ TmFramer ::~TmFramer() {}
 // multiple Space Packets per frame
 
 void TmFramer ::comPacketQueueIn_handler(FwIndexType portNum, Fw::ComBuffer& data, U32 context) {
+    // Packets arrive from main context (telemetry, command responses) and from ISRs (events
+    // logged by drivers), and buffer completion arrives on yet another path, so the double
+    // buffer is only ever touched with interrupts masked. The section covers appending one
+    // packet and, when the packet closes a frame, the idle fill and CRC of that frame: at
+    // most ComCfg::TmFrameFixedSize bytes.
+    Samd21::CriticalSection cs;
+
+    // Fw.Com has no return value, so a packet that cannot be framed is lost and counted:
+    // one too short to carry the FwPacketDescriptorType its APID comes from, or one that
+    // finds no free frame buffer
+    if ((data.getSize() < sizeof(FwPacketDescriptorType)) ||
+        (this->queuePacket(data.getBuffAddr(), data.getSize()) == PacketQueueStatus::BUSY)) {
+        this->m_droppedPackets++;
+    }
+}
+
+PacketQueueStatus TmFramer ::bufferPacketIn_handler(FwIndexType portNum, Fw::Buffer& data) {
+    // The caller keeps ownership: the bytes are copied into the TM frame before this returns.
+    // A packet too short to carry its FwPacketDescriptorType, or failing
+    // TmFrameLayout::fitsInOneFrame() (too large, or leaving a remainder no idle packet fits),
+    // could never be sent, so it is a caller error. Checked here, before any state changes.
+    // BUSY goes back to the caller, which offers the same packet again later.
+    FW_ASSERT(data.getData() != nullptr);
+    FW_ASSERT(data.getSize() >= sizeof(FwPacketDescriptorType), static_cast<FwAssertArgType>(data.getSize()));
+    FW_ASSERT(TmFrameLayout::fitsInOneFrame(data.getSize()), static_cast<FwAssertArgType>(data.getSize()));
+    Samd21::CriticalSection cs;  // see comPacketQueueIn_handler
+    return this->queuePacket(data.getData(), data.getSize());
+}
+
+PacketQueueStatus TmFramer ::queuePacket(const U8* data, FwSizeType size) {
+    // Caller holds a Samd21::CriticalSection and has checked the size is at least a descriptor
+    FW_ASSERT(size >= sizeof(FwPacketDescriptorType), static_cast<FwAssertArgType>(size));
     TxBuffer* activeBuf = &m_buffers[m_activeBufferIdx];
 
     // Space Packet header (6B) + payload, no idle padding included yet.
-    FwSizeType spaceNeeded = Svc::Ccsds::SpacePacketHeader::SERIALIZED_SIZE + data.getSize();
+    FwSizeType spaceNeeded = Svc::Ccsds::SpacePacketHeader::SERIALIZED_SIZE + size;
 
-    // If both buffers are in flight (backpressure), drop this packet
+    // Both buffers in flight (backpressure)
     if (activeBuf->state == TRANSMITTING) {
-        this->m_droppedPackets++;
-        return;
+        return PacketQueueStatus::BUSY;
     }
 
     // Flush first if adding this Space Packet would overflow the data field, OR would fit but
@@ -81,22 +107,28 @@ void TmFramer ::comPacketQueueIn_handler(FwIndexType portNum, Fw::ComBuffer& dat
     }
 
     if (wouldOverflow || wouldLeaveDeadZone) {
+        // Nowhere to send the full frame until the driver is ready: the frame keeps what it
+        // has, and this packet is refused like any other with no buffer free
+        if (!this->m_driverConnected) {
+            return PacketQueueStatus::BUSY;
+        }
+
         flushActiveBuffer();
 
         // flushActiveBuffer() swapped the active buffer -- re-acquire it
         activeBuf = &m_buffers[m_activeBufferIdx];
 
-        // If both buffers are in flight (backpressure), drop this packet
+        // Both buffers now in flight (backpressure): the flushed frame waits in the driver's TX
+        // queue behind the other one, and this packet waits for a buffer to come back
         if (activeBuf->state == TRANSMITTING) {
-            this->m_droppedPackets++;
-            return;
+            return PacketQueueStatus::BUSY;
         }
 
         FW_ASSERT(activeBuf->state == IDLE);
         FW_ASSERT(activeBuf->dataFieldSize == 0);
     }
 
-    // A single ComBuffer + Space Packet header must never exceed the entire data field
+    // A single packet + Space Packet header must never exceed the entire data field
     // capacity -- otherwise it could never fit in any frame regardless of flushing.
     FW_ASSERT(spaceNeeded <= TM_DATA_FIELD_CAPACITY, static_cast<FwAssertArgType>(spaceNeeded));
 
@@ -107,7 +139,7 @@ void TmFramer ::comPacketQueueIn_handler(FwIndexType portNum, Fw::ComBuffer& dat
     // Data field starts after the (not-yet-written) TMHeader; append at that offset.
     U8* dataFieldStart = activeBuf->data + Svc::Ccsds::TMHeader::SERIALIZED_SIZE;
     FwSizeType written = appendSpacePacket(dataFieldStart + activeBuf->dataFieldSize,
-                                           TM_DATA_FIELD_CAPACITY - activeBuf->dataFieldSize, data);
+                                           TM_DATA_FIELD_CAPACITY - activeBuf->dataFieldSize, data, size);
     activeBuf->dataFieldSize += written;
     FW_ASSERT(activeBuf->dataFieldSize <= TM_DATA_FIELD_CAPACITY,
               static_cast<FwAssertArgType>(activeBuf->dataFieldSize));
@@ -116,15 +148,17 @@ void TmFramer ::comPacketQueueIn_handler(FwIndexType portNum, Fw::ComBuffer& dat
     FwSizeType finalRemainder = TM_DATA_FIELD_CAPACITY - activeBuf->dataFieldSize;
     FW_ASSERT(finalRemainder == 0 || finalRemainder >= IDLE_SPACE_PACKET_MIN_SIZE,
               static_cast<FwAssertArgType>(finalRemainder));
+    return PacketQueueStatus::QUEUED;
 }
 
-ComCfg::Apid TmFramer ::apidForComBuffer(const Fw::ComBuffer& data) const {
-    // Every ComBuffer from Fw::TlmPacket/Fw::LogPacket leads with a FwPacketDescriptorType
-    // (Fw::ComPacket::serializeBase()) that is bit-identical to the ComCfg::Apid value we
-    // want. Peek it via a temporary ExternalSerializeBuffer over the same memory so `data`'s
-    // own cursor is untouched -- setBuffLen() marks its bytes readable without copying.
-    Fw::ExternalSerializeBuffer peek(const_cast<U8*>(data.getBuffAddr()), data.getSize());
-    Fw::SerializeStatus status = peek.setBuffLen(data.getSize());
+ComCfg::Apid TmFramer ::apidForPacket(const U8* data, FwSizeType size) const {
+    // Every packet (Fw::TlmPacket/Fw::LogPacket ComBuffers, and file packets on bufferPacketIn)
+    // leads with a FwPacketDescriptorType (Fw::ComPacket::serializeBase()) that is
+    // bit-identical to the ComCfg::Apid value we want. Peek it via a temporary
+    // ExternalSerializeBuffer over the same memory -- setBuffLen() marks its bytes readable
+    // without copying.
+    Fw::ExternalSerializeBuffer peek(const_cast<U8*>(data), size);
+    Fw::SerializeStatus status = peek.setBuffLen(size);
     FW_ASSERT(status == Fw::FW_SERIALIZE_OK, status);
     FwPacketDescriptorType descriptor = 0;
     status = peek.deserializeTo(descriptor);
@@ -163,33 +197,34 @@ U16 TmFramer ::nextApidSequenceCount(ComCfg::Apid apid) {
     return count;
 }
 
-FwSizeType TmFramer ::appendSpacePacket(U8* dest, FwSizeType destCapacity, Fw::ComBuffer& data) {
-    FW_ASSERT(destCapacity >= Svc::Ccsds::SpacePacketHeader::SERIALIZED_SIZE + data.getSize());
+FwSizeType TmFramer ::appendSpacePacket(U8* dest, FwSizeType destCapacity, const U8* data, FwSizeType size) {
+    FW_ASSERT(destCapacity >= Svc::Ccsds::SpacePacketHeader::SERIALIZED_SIZE + size);
 
     Fw::Buffer bufWrapper(dest, destCapacity);
     Fw::ExternalSerializeBuffer serializer(bufWrapper.getData(), bufWrapper.getSize());
 
     // Space Packet primary header (CCSDS 133.0-B-2): Packet Type = 0 (TM), Secondary Header
     // Flag = 0, Sequence Flags = 0b11 (unsegmented) for every packet this framer builds.
-    ComCfg::Apid apid = apidForComBuffer(data);
+    ComCfg::Apid apid = apidForPacket(data, size);
 
     Svc::Ccsds::SpacePacketHeader header;
     U16 packetIdentification = static_cast<U16>(apid) & Svc::Ccsds::SpacePacketSubfields::ApidMask;
     header.set_packetIdentification(packetIdentification);
 
-    U16 packetSequenceControl = static_cast<U16>(0x3 << Svc::Ccsds::SpacePacketSubfields::SeqFlagsOffset);
+    U16 packetSequenceControl =
+        static_cast<U16>(TmFrameLayout::SEQUENCE_FLAGS_UNSEGMENTED << Svc::Ccsds::SpacePacketSubfields::SeqFlagsOffset);
     packetSequenceControl |= (nextApidSequenceCount(apid) & Svc::Ccsds::SpacePacketSubfields::SeqCountMask);
     header.set_packetSequenceControl(packetSequenceControl);
 
     // Packet Data Length = size of user data field minus one (CCSDS 133.0-B-2 4.1.3.5.3)
-    FW_ASSERT(data.getSize() > 0, static_cast<FwAssertArgType>(data.getSize()));
-    header.set_packetDataLength(static_cast<U16>(data.getSize() - 1));
+    FW_ASSERT(size > 0, static_cast<FwAssertArgType>(size));
+    header.set_packetDataLength(static_cast<U16>(size - 1));
 
     Fw::SerializeStatus status = serializer.serializeFrom(header);
     FW_ASSERT(status == Fw::FW_SERIALIZE_OK, status);
 
-    status = serializer.serializeFrom(data.getBuffAddr(), data.getSize(), Fw::Serialization::OMIT_LENGTH);
-    FW_ASSERT(status == Fw::FW_SERIALIZE_OK, status, data.getSize());
+    status = serializer.serializeFrom(data, size, Fw::Serialization::OMIT_LENGTH);
+    FW_ASSERT(status == Fw::FW_SERIALIZE_OK, status, static_cast<FwAssertArgType>(size));
 
     return serializer.getSize();
 }
@@ -199,6 +234,7 @@ void TmFramer ::drvConnected_handler(FwIndexType portNum) {
 }
 
 void TmFramer ::drvReturnIn_handler(FwIndexType portNum, Fw::Buffer& fwBuffer, const Drv::ByteStreamStatus& status) {
+    Samd21::CriticalSection cs;  // see comPacketQueueIn_handler
     for (FwIndexType i = 0; i < 2; i++) {
         if (m_buffers[i].state == TRANSMITTING && fwBuffer.getData() == m_buffers[i].data) {
             m_buffers[i].state = IDLE;
@@ -215,38 +251,24 @@ void TmFramer ::closeFrame(U8* frameData, FwSizeType dataFieldUsed) {
     // Pad the remainder of the data field with a CCSDS idle Space Packet
     // (CCSDS 132.0-B-3 4.2.2.5).
     FwSizeType remaining = TM_DATA_FIELD_CAPACITY - dataFieldUsed;
+    // IdlePacket::serialize() asserts remaining >= IdlePacket::MIN_SIZE.
     if (remaining > 0) {
-        FW_ASSERT(remaining >= Svc::Ccsds::SpacePacketHeader::SERIALIZED_SIZE + 1,
-                  static_cast<FwAssertArgType>(remaining));
-
-        Fw::Buffer idleWrapper(dataField + dataFieldUsed, remaining);
-        Fw::ExternalSerializeBuffer idleSerializer(idleWrapper.getData(), idleWrapper.getSize());
-
-        Svc::Ccsds::SpacePacketHeader idleHeader;
-        idleHeader.set_packetIdentification(static_cast<U16>(ComCfg::Apid::SPP_IDLE_PACKET) &
-                                            Svc::Ccsds::SpacePacketSubfields::ApidMask);
-        idleHeader.set_packetSequenceControl(static_cast<U16>(0x3 << Svc::Ccsds::SpacePacketSubfields::SeqFlagsOffset));
-        FwSizeType idleDataLen = remaining - Svc::Ccsds::SpacePacketHeader::SERIALIZED_SIZE;
-        idleHeader.set_packetDataLength(static_cast<U16>(idleDataLen - 1));
-
-        Fw::SerializeStatus status = idleSerializer.serializeFrom(idleHeader);
-        FW_ASSERT(status == Fw::FW_SERIALIZE_OK, status);
-        for (FwSizeType i = 0; i < idleDataLen; i++) {
-            status = idleSerializer.serializeFrom(IDLE_DATA_PATTERN);
-            FW_ASSERT(status == Fw::FW_SERIALIZE_OK, status);
-        }
+        Fw::ExternalSerializeBuffer idleSerializer(dataField + dataFieldUsed, remaining);
+        Fw::SerializeStatus status = Svc::Ccsds::Utils::IdlePacket::serialize(idleSerializer, remaining);
+        FW_ASSERT(status == Fw::FW_SERIALIZE_OK, status, static_cast<FwAssertArgType>(remaining));
     }
 
     // -----------------------------------------------
     // Header (TM Transfer Frame Primary Header, CCSDS 132.0-B-3 4.1.2)
     // -----------------------------------------------
     Svc::Ccsds::TMHeader header;
-    U16 globalVcId = static_cast<U16>(
-        1 << Svc::Ccsds::TMSubfields::virtualChannelIdOffset);  // VCID=1, this project's downlink virtual channel
+    U16 globalVcId =
+        static_cast<U16>(TmFrameLayout::VIRTUAL_CHANNEL_ID << Svc::Ccsds::TMSubfields::virtualChannelIdOffset);
     globalVcId |= static_cast<U16>(ComCfg::SpacecraftId << Svc::Ccsds::TMSubfields::spacecraftIdOffset);
     globalVcId |= 0x0;  // Operational Control Field: Flag = 0 (no OCF present)
 
-    U16 dataFieldStatus = static_cast<U16>(0x3 << Svc::Ccsds::TMSubfields::segLengthOffset);  // Seg Length Id = 0b11
+    U16 dataFieldStatus =
+        static_cast<U16>(TmFrameLayout::SEGMENT_LENGTH_ID << Svc::Ccsds::TMSubfields::segLengthOffset);
     // First Header Pointer = 0: the first Space Packet in every frame starts at data-field
     // offset 0 (this framer never spans a packet across frames).
 
@@ -304,18 +326,25 @@ void TmFramer ::flushActiveBuffer() {
 
 void TmFramer ::schedIn_handler(FwIndexType portNum, U32 context) {
     if (this->m_driverConnected) {
-        FwIndexType nextBufferIdx = (m_activeBufferIdx + 1) % 2;
-        TxBuffer& nextBuf = m_buffers[nextBufferIdx];
+        U32 droppedPackets = 0;
+        U8 apidOverflowCount = 0;
+        {
+            Samd21::CriticalSection cs;  // see comPacketQueueIn_handler
+            droppedPackets = this->m_droppedPackets;
+            apidOverflowCount = this->m_apidOverflowCount;
 
-        this->tlmWrite_DroppedPackets(this->m_droppedPackets);
-        this->tlmWrite_ApidOverflowCount(this->m_apidOverflowCount);
-
-        if (nextBuf.state == TRANSMITTING) {
-            // Can't flush because both buffers would be in flight
-            return;
+            // Only flush if the other buffer is not transmitting; otherwise both buffers
+            // would be in flight, so wait for the next schedule cycle
+            FwIndexType nextBufferIdx = (m_activeBufferIdx + 1) % 2;
+            const TxBuffer& nextBuf = m_buffers[nextBufferIdx];
+            if (nextBuf.state != TRANSMITTING) {
+                flushActiveBuffer();
+            }
         }
 
-        flushActiveBuffer();
+        // Written outside the critical section to keep interrupts masked only for the buffers
+        this->tlmWrite_DroppedPackets(droppedPackets);
+        this->tlmWrite_ApidOverflowCount(apidOverflowCount);
     }
 }
 
