@@ -16,16 +16,20 @@ register_fprime_module(
       fprime-samd_Svc_StaticMallocator
       config-fprime-samd
 )
+# Choosing the implementation places selection/QueueSelection.hpp at config/QueueSelection.hpp, which selects it at
+# compile time
 register_fprime_implementation(
     Os_Queue_Samd21
-  SOURCES
-    "${CMAKE_CURRENT_LIST_DIR}/DefaultQueue.cpp"
   IMPLEMENTS
     Os_Queue
-  DEPENDS
-    Fw_Types
-    Os_Queue_Samd21_Implementation
+  INTERFACE
+  CONFIGURATION_HEADERS
+    "${CMAKE_CURRENT_LIST_DIR}/selection/QueueSelection.hpp"
 )
+# Choosing the implementation links the module holding its code
+target_link_libraries(Os_Queue_Samd21 INTERFACE Os_Queue_Samd21_Implementation)
+# Deployments recurse FPRIME_DEPENDENCIES to find their modules: the generator expression above is not one
+append_list_property(Os_Queue_Samd21_Implementation TARGET Os_Queue_Samd21 PROPERTY FPRIME_DEPENDENCIES)
 
 register_fprime_ut(
     Samd21QueueTest
@@ -33,8 +37,6 @@ register_fprime_ut(
     "${CMAKE_CURRENT_LIST_DIR}/test/ut/Samd21QueueTests.cpp"
   DEPENDS
     Fw_Types
-    Os
     config-fprime-samd
-  CHOOSES_IMPLEMENTATIONS
-    Os_Queue_Samd21
+    Os_Queue_Samd21_Implementation
 )
