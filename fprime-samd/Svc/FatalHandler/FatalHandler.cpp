@@ -135,7 +135,8 @@ void FatalHandler::terminate() {
 // ----------------------------------------------------------------------
 
 void FatalHandler::FatalReceive_handler(const FwIndexType portNum, /*!< The port number*/
-                                        FwEventIdType Id           /*!< The ID of the FATAL event*/
+                                        FwEventIdType Id,          /*!< The ID of the FATAL event*/
+                                        const Fw::LogBuffer& args  /*!< Serialized arguments of the FATAL event*/
 ) {
     FW_ASSERT(0, static_cast<FwAssertArgType>(portNum), static_cast<FwAssertArgType>(Id));
 }
