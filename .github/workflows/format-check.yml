@@ -36,6 +36,12 @@ jobs:
     needs: harness-ref
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # The failure comment calls issues.createComment, which the workflow-level
+    # `contents: read` alone rejects with 403. Forks still get a read-only token
+    # regardless; that step is skipped for them.
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       # THE SPLICE. See the long comment on the same three steps in unit-tests.yml for why
       # submodules are initialised selectively instead of with `submodules: recursive`.
