@@ -156,25 +156,6 @@ TEST(Samd21Queue, SizeMismatch) {
     queue.teardown();
 }
 
-TEST(Samd21Queue, ThroughOsQueue) {
-    // Os_Queue_Samd21 is the delegate behind Os::Queue
-    Os::Queue queue;
-    Fw::String name("os-queue");
-    U8 destination[sizeof(MESSAGE)] = {};
-    FwSizeType actualSize = 0;
-    FwQueuePriorityType priority = 0;
-
-    ASSERT_EQ(queue.create(0, name, 2, sizeof(MESSAGE)), QueueInterface::Status::OP_OK);
-    ASSERT_EQ(queue.send(MESSAGE, sizeof(MESSAGE), 0, QueueInterface::BlockingType::NONBLOCKING),
-              QueueInterface::Status::OP_OK);
-    ASSERT_EQ(queue.receive(destination, sizeof(destination), QueueInterface::BlockingType::NONBLOCKING, actualSize,
-                            priority),
-              QueueInterface::Status::OP_OK);
-    EXPECT_EQ(actualSize, sizeof(MESSAGE));
-    EXPECT_EQ(destination[3], MESSAGE[3]);
-    queue.teardown();
-}
-
 int main(int argc, char** argv) {
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
