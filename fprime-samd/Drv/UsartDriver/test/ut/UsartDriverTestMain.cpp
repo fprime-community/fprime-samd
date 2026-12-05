@@ -13,7 +13,7 @@
 // ----------------------------------------------------------------------
 
 TEST(Configure, Nominal) {
-    COMMENT("configure() programs the SERCOM once and announces readiness");
+    COMMENT("configure() programs the SERCOM once and makes no port calls");
     Samd21::UsartDriverTester tester;
     tester.testConfigureNominal();
 }
@@ -24,10 +24,50 @@ TEST(Configure, AllParameters) {
     tester.testConfigureAllParameters();
 }
 
-TEST(Configure, QueuesRxBuffers) {
-    COMMENT("configure() primes both RX buffers into the RX DMA channel");
+TEST(Configure, Twice) {
+    COMMENT("a second configure() asserts");
     Samd21::UsartDriverTester tester;
-    tester.testConfigureQueuesRxBuffers();
+    tester.testConfigureTwice();
+}
+
+// ----------------------------------------------------------------------
+// start()
+// ----------------------------------------------------------------------
+
+TEST(Start, Nominal) {
+    COMMENT("start() announces readiness without reprogramming the SERCOM");
+    Samd21::UsartDriverTester tester;
+    tester.testStartNominal();
+}
+
+TEST(Start, QueuesRxBuffers) {
+    COMMENT("start() primes both RX buffers into the RX DMA channel");
+    Samd21::UsartDriverTester tester;
+    tester.testStartQueuesRxBuffers();
+}
+
+TEST(Start, BeforeConfigure) {
+    COMMENT("start() before configure() asserts");
+    Samd21::UsartDriverTester tester;
+    tester.testStartBeforeConfigure();
+}
+
+TEST(Start, Twice) {
+    COMMENT("a second start() asserts rather than re-queueing the RX buffers");
+    Samd21::UsartDriverTester tester;
+    tester.testStartTwice();
+}
+
+TEST(Start, SchedInBeforeStart) {
+    COMMENT("schedIn between configure() and start() does not read the empty RX DMA channel");
+    Samd21::UsartDriverTester tester;
+    tester.testSchedInBeforeStart();
+}
+
+TEST(Start, SendSyncBeforeStart) {
+    COMMENT("sendSync works after configure() alone, for early fatal reporting");
+    Samd21::UsartDriverTester tester;
+    tester.testSendSyncBeforeStart();
 }
 
 // ----------------------------------------------------------------------

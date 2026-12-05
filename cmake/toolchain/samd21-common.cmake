@@ -55,6 +55,16 @@ if (SAMD21_LTO)
         OUTPUT_VARIABLE LTO_PLUGIN
         OUTPUT_STRIP_TRAILING_WHITESPACE
     )
+    # Newer GCC (e.g. Arm GNU Toolchain 14) keeps the plugin under libexec, where
+    # --print-file-name cannot see it and just echoes back the bare name. ar/ranlib then
+    # silently skip the plugin and emit archives with no real symbol index.
+    if (NOT IS_ABSOLUTE "${LTO_PLUGIN}")
+        execute_process(
+            COMMAND ${CMAKE_C_COMPILER} -print-prog-name=liblto_plugin.so
+            OUTPUT_VARIABLE LTO_PLUGIN
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+        )
+    endif()
 
     message(STATUS "[samd21] Detected LTO plugin: ${LTO_PLUGIN}")
 

@@ -58,13 +58,18 @@ void UsartDriverTester::resetTest() {
     this->clearHistory();
 }
 
-void UsartDriverTester::configureStandard() {
+void UsartDriverTester::configureHardware() {
     this->component.configure(SercomKind::SERCOM_0, UsartDriver::RxPinOut::PAD3, UsartDriver::TxPinOut::PAD0,
                               UsartDriver::ClockMode::INTERNAL, UsartDriver::CommunicationMode::ASYNC,
                               UsartDriver::BaudRate::BAUD_115200, UsartDriver::DataOrder::LSB_FIRST,
                               UsartDriver::DataBits::BITS_8, UsartDriver::StopBits::ONE, UsartDriver::Parity::NONE);
+}
 
-    // configure() queues both RX buffers to the RX DMA channel. The destination
+void UsartDriverTester::configureStandard() {
+    this->configureHardware();
+    this->component.start();
+
+    // start() queues both RX buffers to the RX DMA channel. The destination
     // address of each queued transfer is the (truncated) base pointer of RX
     // buffer A and B respectively -- capture them so RX tests can assert the
     // forwarded buffer pointers without reaching into private component state.
@@ -105,7 +110,7 @@ void UsartDriverTester::testConfigureNominal() {
     REQUIREMENT("SAMD21-UART-001: The UsartDriver shall configure SERCOM peripherals for USART operation");
     this->resetTest();
 
-    this->configureStandard();
+    this->configureHardware();
 
     // Hardware was configured exactly once with the requested parameters
     ASSERT_TRUE(this->stub().configured);
@@ -114,8 +119,10 @@ void UsartDriverTester::testConfigureNominal() {
     ASSERT_EQ(this->stub().baud_rate, UsartDriver::BaudRate::BAUD_115200);
     ASSERT_EQ(this->stub().data_order, UsartDriver::DataOrder::LSB_FIRST);
 
-    // ready_out() fires once configured
-    ASSERT_from_ready_SIZE(1);
+    // configure() must make no port calls: deployments call it before init()
+    // (e.g. for early fatal reporting), where direct port calls would dispatch
+    // to the wrong instance
+    ASSERT_FROM_PORT_HISTORY_SIZE(0);
 }
 
 void UsartDriverTester::testConfigureAllParameters() {
@@ -142,7 +149,32 @@ void UsartDriverTester::testConfigureAllParameters() {
     ASSERT_EQ(this->stub().parity, UsartDriver::Parity::ODD);
 }
 
-void UsartDriverTester::testConfigureQueuesRxBuffers() {
+void UsartDriverTester::testConfigureTwice() {
+    REQUIREMENT("SAMD21-UART-001: The UsartDriver shall configure SERCOM peripherals for USART operation (once)");
+    this->resetTest();
+    this->configureHardware();
+
+    ASSERT_DEATH_IF_SUPPORTED(this->configureHardware(), "Assert:");
+}
+
+// ----------------------------------------------------------------------
+// start()
+// ----------------------------------------------------------------------
+
+void UsartDriverTester::testStartNominal() {
+    REQUIREMENT("SAMD21-UART-001: The UsartDriver shall configure SERCOM peripherals for USART operation");
+    this->resetTest();
+    this->configureHardware();
+    ASSERT_from_ready_SIZE(0);
+
+    this->component.start();
+
+    // ready_out() fires once started, and start() does not touch the hardware
+    ASSERT_from_ready_SIZE(1);
+    ASSERT_EQ(this->stub().configure_count, 1U);
+}
+
+void UsartDriverTester::testStartQueuesRxBuffers() {
     REQUIREMENT("SAMD21-UART-002: The UsartDriver shall use DMA for both transmission and reception");
     REQUIREMENT("SAMD21-UART-003: The UsartDriver shall implement double-buffering for continuous RX");
     this->resetTest();
@@ -163,6 +195,60 @@ void UsartDriverTester::testConfigureQueuesRxBuffers() {
         ASSERT_TRUE(this->fromPortHistory_dmaQueueOut->at(i).incrementDestination);
         ASSERT_FALSE(this->fromPortHistory_dmaQueueOut->at(i).incrementSource);
     }
+}
+
+void UsartDriverTester::testStartBeforeConfigure() {
+    REQUIREMENT("SAMD21-UART-001: The UsartDriver shall configure SERCOM peripherals for USART operation");
+    // start() needs the SERCOM selected by configure() to build the RX DMA descriptors
+    this->resetTest();
+
+    ASSERT_DEATH_IF_SUPPORTED(this->component.start(), "Assert:");
+}
+
+void UsartDriverTester::testStartTwice() {
+    REQUIREMENT("SAMD21-UART-003: The UsartDriver shall implement double-buffering for continuous RX");
+    // A second start() would queue the RX buffers into the DMA chain again
+    this->resetTest();
+    this->configureStandard();
+
+    ASSERT_DEATH_IF_SUPPORTED(this->component.start(), "Assert:");
+}
+
+void UsartDriverTester::testSchedInBeforeStart() {
+    REQUIREMENT(
+        "SAMD21-UART-004: The UsartDriver shall poll the in-progress RX transfer on each rate group tick "
+        "(a tick between configure() and start() is a no-op)");
+    // Before start() the RX DMA channel holds no buffers. Reading it would
+    // report a full buffer and forward garbage downstream.
+    this->resetTest();
+    this->configureHardware();
+
+    this->setRxRemainingBytes(0);
+    this->invoke_to_schedIn(0, 0);
+    EXPECT_FALSE(this->invoke_to_activeIn(0, 0));
+
+    ASSERT_from_dmaRxRead_SIZE(0);
+    ASSERT_from_recv_SIZE(0);
+}
+
+void UsartDriverTester::testSendSyncBeforeStart() {
+    REQUIREMENT(
+        "SAMD21-UART-006: The UsartDriver shall provide synchronous blocking transmission for early boot "
+        "diagnostics (usable once configure() returns, before start())");
+    this->resetTest();
+    this->configureHardware();
+
+    U8 data[] = {0xCA, 0xFE};
+    Fw::Buffer buffer(data, sizeof(data));
+    Drv::ByteStreamStatus status = this->invoke_to_sendSync(0, buffer);
+
+    ASSERT_EQ(status, Drv::ByteStreamStatus::OP_OK);
+    ASSERT_EQ(this->stub().send_sync_count, 1U);
+    ASSERT_EQ(this->stub().send_sync_sercom, SercomKind::SERCOM_0);
+    ASSERT_EQ(this->stub().send_sync_size, sizeof(data));
+
+    // The fatal path must not depend on any other component
+    ASSERT_FROM_PORT_HISTORY_SIZE(0);
 }
 
 // ----------------------------------------------------------------------
@@ -492,7 +578,7 @@ void UsartDriverTester::testTriggerSourceMapping() {
         "SAMD21-UART-002: The UsartDriver shall use DMA for both transmission and reception (the correct "
         "DMA trigger is selected per SERCOM)");
     // Configure a fresh component on each SERCOM and confirm both the RX trigger
-    // (requested during configure()) and the TX trigger (requested during a
+    // (requested during start()) and the TX trigger (requested during a
     // send()) match the SERCOM.
     const SercomKind::T sercoms[] = {SercomKind::SERCOM_0, SercomKind::SERCOM_1, SercomKind::SERCOM_2,
                                      SercomKind::SERCOM_3, SercomKind::SERCOM_4, SercomKind::SERCOM_5};
@@ -522,8 +608,9 @@ void UsartDriverTester::testTriggerSourceMapping() {
                        UsartDriver::ClockMode::INTERNAL, UsartDriver::CommunicationMode::ASYNC,
                        UsartDriver::BaudRate::BAUD_115200, UsartDriver::DataOrder::LSB_FIRST,
                        UsartDriver::DataBits::BITS_8, UsartDriver::StopBits::ONE, UsartDriver::Parity::NONE);
+        comp.start();
 
-        // configure() queues both RX buffers with the SERCOM's RX trigger
+        // start() queues both RX buffers with the SERCOM's RX trigger
         ASSERT_from_dmaQueueOut_SIZE(2);
         ASSERT_EQ(this->fromPortHistory_dmaQueueOut->at(0).trigger, expected_rx[i]);
         ASSERT_EQ(this->fromPortHistory_dmaQueueOut->at(1).trigger, expected_rx[i]);
