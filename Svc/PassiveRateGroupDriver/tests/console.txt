@@ -1,9 +1,9 @@
 # unit-test console output: Svc/PassiveRateGroupDriver
 
 ==============================================================================
-PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (0.77s)
+PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (1.15s)
 ==============================================================================
-[STest::Random] Generated seed 934778 from system time
+[STest::Random] Generated seed 704898 from system time
 [==========] Running 12 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 9 tests from Nominal
@@ -12,19 +12,19 @@ PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (0.77s)
 ***************************************
 (RQ)       SAMD21-RGDRIVER-001
 ***************************************
-[       OK ] Nominal.testDeploymentDividers (3 ms)
+[       OK ] Nominal.testDeploymentDividers (4 ms)
 [ RUN      ] Nominal.testOffsets
 
 ***************************************
 (RQ)       SAMD21-RGDRIVER-001
 ***************************************
-[       OK ] Nominal.testOffsets (0 ms)
+[       OK ] Nominal.testOffsets (1 ms)
 [ RUN      ] Nominal.testZeroDivisorDisabled
 
 ***************************************
 (RQ)       SAMD21-RGDRIVER-002
 ***************************************
-[       OK ] Nominal.testZeroDivisorDisabled (0 ms)
+[       OK ] Nominal.testZeroDivisorDisabled (1 ms)
 [ RUN      ] Nominal.testUnconnectedPortSkipped
 
 ***************************************
@@ -36,7 +36,7 @@ PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (0.77s)
 ***************************************
 (RQ)       SAMD21-RGDRIVER-003
 ***************************************
-[       OK ] Nominal.testRollover (2 ms)
+[       OK ] Nominal.testRollover (4 ms)
 [ RUN      ] Nominal.testReconfigure
 
 ***************************************
@@ -65,7 +65,7 @@ PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (0.77s)
 (RQ)       SAMD21-RGDRIVER-006
 ***************************************
 [       OK ] Nominal.testLargeCommonDivisors (0 ms)
-[----------] 9 tests from Nominal (29 ms total)
+[----------] 9 tests from Nominal (34 ms total)
 
 [----------] 3 tests from OffNominal
 [ RUN      ] OffNominal.testNotConfiguredAsserts
@@ -73,22 +73,22 @@ PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (0.77s)
 ***************************************
 (RQ)       SAMD21-RGDRIVER-006
 ***************************************
-[       OK ] OffNominal.testNotConfiguredAsserts (137 ms)
+[       OK ] OffNominal.testNotConfiguredAsserts (228 ms)
 [ RUN      ] OffNominal.testOffsetNotBelowDivisorAsserts
 
 ***************************************
 (RQ)       SAMD21-RGDRIVER-006
 ***************************************
-[       OK ] OffNominal.testOffsetNotBelowDivisorAsserts (440 ms)
+[       OK ] OffNominal.testOffsetNotBelowDivisorAsserts (642 ms)
 [ RUN      ] OffNominal.testRolloverOverflowAsserts
 
 ***************************************
 (RQ)       SAMD21-RGDRIVER-006
 ***************************************
-[       OK ] OffNominal.testRolloverOverflowAsserts (141 ms)
-[----------] 3 tests from OffNominal (719 ms total)
+[       OK ] OffNominal.testRolloverOverflowAsserts (215 ms)
+[----------] 3 tests from OffNominal (1086 ms total)
 
 [----------] Global test environment tear-down
-[==========] 12 tests from 2 test suites ran. (749 ms total)
+[==========] 12 tests from 2 test suites ran. (1121 ms total)
 [  PASSED  ] 12 tests.
 

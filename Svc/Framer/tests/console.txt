@@ -3,7 +3,7 @@
 ==============================================================================
 PASSED  fprime-samd_Svc_Framer_ut_exe  (0.03s)
 ==============================================================================
-[STest::Random] Generated seed 690510 from system time
+[STest::Random] Generated seed 348716 from system time
 [==========] Running 12 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 8 tests from Nominal
@@ -102,9 +102,9 @@ PASSED  fprime-samd_Svc_Framer_ut_exe  (0.03s)
 (RQ)       SAMD21-FRAMER-009: Framer shall count the frames of a buffer returned on drvReturnIn with a failure status as dropped in the DroppedPackets channel
 ***************************************
 [       OK ] OffNominal.ReturnWithError (0 ms)
-[----------] 4 tests from OffNominal (0 ms total)
+[----------] 4 tests from OffNominal (1 ms total)
 
 [----------] Global test environment tear-down
-[==========] 12 tests from 2 test suites ran. (3 ms total)
+[==========] 12 tests from 2 test suites ran. (4 ms total)
 [  PASSED  ] 12 tests.
 
