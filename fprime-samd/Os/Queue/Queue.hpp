@@ -2,8 +2,8 @@
 // \title fprime-samd/Os/Queue/Queue.hpp
 // \brief statically allocated FIFO implementation of Os::Queue
 // ======================================================================
-#include "Fw/Types/MemAllocator.hpp"
 #include <Os/Interfaces/QueueInterface.hpp>
+#include "Fw/Types/MemAllocator.hpp"
 
 #ifndef Samd21Os_Os_Queue_HPP
 #define Samd21Os_Os_Queue_HPP
