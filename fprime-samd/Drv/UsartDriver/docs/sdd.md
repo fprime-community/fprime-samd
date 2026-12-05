@@ -4,7 +4,7 @@
 
 The `Samd21::UsartDriver` component provides a hardware driver for the SAMD21 SERCOM peripheral configured in USART (Universal Synchronous and Asynchronous Receiver Transmitter) mode. This passive component uses a custom `AsyncNonQueuedByteStreamDriver` interface inspired by F´'s `Drv.ByteStreamDriver` pattern but adapted for baremetal deployments with DMA-accelerated transmission and reception.
 
-The driver uses a dual-buffer circular receive strategy with DMA channels for both TX and RX operations. Transmission is queue-based with asynchronous completion callbacks. On receive, both RX buffers are queued into the DMA circular chain during configuration and remain there for the lifetime of the driver — they are never popped off the chain. Instead, the driver extracts data in-place from the buffer the DMA is actively filling, tracking a per-buffer offset so that both full buffers (DMA completion) and partial buffers (in-progress receive) can be drained downstream without disturbing the DMA. The component is cycled via the `activeIn` port (typically connected to a `Svc::PassiveCycler` component) to process DMA completion signals and the `schedIn` port (typically connected to a rate group) to poll the in-progress RX transfer for newly received bytes on every tick.
+The driver uses a dual-buffer circular receive strategy with DMA channels for both TX and RX operations. Transmission is queue-based with asynchronous completion callbacks. On receive, both RX buffers are queued into the DMA circular chain during `start()` and remain there for the lifetime of the driver — they are never popped off the chain. Instead, the driver extracts data in-place from the buffer the DMA is actively filling, tracking a per-buffer offset so that both full buffers (DMA completion) and partial buffers (in-progress receive) can be drained downstream without disturbing the DMA. The component is cycled via the `activeIn` port (typically connected to a `Svc::PassiveCycler` component) to process DMA completion signals and the `schedIn` port (typically connected to a rate group) to poll the in-progress RX transfer for newly received bytes on every tick.
 
 **Design Note:** This driver does NOT implement the standard F´ `Drv.ByteStreamDriver` interface. The custom `AsyncNonQueuedByteStreamDriver` interface is required because the standard interface assumes either an active component with a queue or a purely synchronous passive component. This driver needs neither — it's passive (no thread) but handles asynchronous DMA completions via ISR-to-main-loop signaling. The topology must use baremetal-aware components (e.g., `Samd21.Framer`) that understand this custom interface rather than standard F´ components expecting `Drv.ByteStreamDriver`.
 
@@ -141,7 +141,16 @@ void configure(SercomKind sercom,
                DataBits data_bits,
                StopBits stop_bits,
                Parity parity);
+
+void start();
 ```
+
+Initialization is split into two calls:
+
+- `configure()` programs and enables the SERCOM. It makes **no port calls**, so it may be called before `init()` and `connectComponents()`. After it returns, `sendSync` is usable. A deployment can call it early so the fatal path (`sendSync`) works while the rest of the topology is still being set up.
+- `start()` queues the RX buffers to the DMA, sets circular mode, and invokes `ready`. It calls output ports, so it must run after `init()` and `connectComponents()`. Call it from the `startTasks` phase. With `FW_DIRECT_PORT_CALLS`, the output port target is chosen by the instance ID set in `init()`. A port call made before `init()` goes to the wrong instance when the deployment has more than one `UsartDriver`.
+
+`schedIn` does nothing until `start()` has run, because it reads the RX DMA channel that `start()` fills.
 
 ### 3.5 Transmission Architecture
 
@@ -163,11 +172,11 @@ The driver implements two transmission modes:
 
 ### 3.6 Reception Architecture
 
-The driver implements a double-buffered circular receive strategy with per-tick polling. The two RX buffers are queued into the DMA circular chain once during `configure()` and are **never popped off the chain**. Rather than handing DMA descriptors to downstream consumers, the driver reads data out of the buffer the DMA is currently filling and forwards views into it, so the DMA continues receiving uninterrupted.
+The driver implements a double-buffered circular receive strategy with per-tick polling. The two RX buffers are queued into the DMA circular chain once during `start()` and are **never popped off the chain**. Rather than handing DMA descriptors to downstream consumers, the driver reads data out of the buffer the DMA is currently filling and forwards views into it, so the DMA continues receiving uninterrupted.
 
 **RX Double-Buffer Operation:**
 - Two equal-size buffers (A and B) statically allocated within the component
-- Both buffers queued to DMA in circular mode during `configure()` and left in the chain permanently
+- Both buffers queued to DMA in circular mode during `start()` and left in the chain permanently
 - `m_active_rx` tracks which buffer (A or B) the DMA is currently filling
 - `m_active_processed` tracks how many bytes of the active buffer have already been forwarded downstream
 - When the DMA fills a buffer completely (`RX_BUFFER_DONE`), the remainder of that buffer (from `m_active_processed` to the end) is forwarded downstream, then `m_active_rx` flips to the other buffer and `m_active_processed` resets to 0. The DMA has already advanced to the other buffer via the circular chain.
@@ -266,6 +275,20 @@ usartDriver.configure(
 - `DataOrder::LSB_FIRST` is the **standard** UART bit order used by most devices and should be used for normal operation
 - `DataOrder::MSB_FIRST` is **non-standard** and only needed for compatibility with specific hardware that expects MSB-first transmission
 
+Then start the driver from the `startTasks` phase, after the topology is connected:
+
+```fpp
+instance usartDriver: Samd21.UsartDriver base id 0xF00 {
+    phase Fpp.ToCpp.Phases.configComponents """
+    // PinMux + usartDriver.configure(...) as above
+    """
+
+    phase Fpp.ToCpp.Phases.startTasks """
+    usartDriver.start();
+    """
+}
+```
+
 **Configuration Steps:**
 The `configure()` method performs the following:
 1. Validates configuration parameters (called only once)
@@ -273,13 +296,21 @@ The `configure()` method performs the following:
 3. Builds and writes CTRLA/CTRLB registers (mode, pins, parity, stop bits, data bits)
 4. Calculates and writes BAUD register (for internal clock mode)
 5. Enables USART peripheral, transmitter, and receiver
-6. Initializes RX state machine and queues both RX buffers to DMA
-7. Configures RX DMA for circular mode
-8. Signals ready via `ready_out()` port
+6. Initializes the RX state machine
+
+The `start()` method then performs the following:
+1. Queues both RX buffers to the RX DMA channel
+2. Configures RX DMA for circular mode
+3. Enables `schedIn`/`activeIn` processing
+4. Signals ready via `ready_out()` port
+
+**Early configuration (fatal reporting):**
+`configure()` makes no port calls, so a deployment may call it before `initComponents()` (for example in `setupTopology()`, right after `dmaDriver.configure()`). Then `sendSync` can report an assert raised during the rest of topology setup. In that case, leave `configure()` out of the instance's `configComponents` phase, since it asserts if called twice. `start()` still belongs in `startTasks`.
 
 **Safety Features:**
 - All register writes wait for SYNCBUSY to clear
-- Configuration can only be called once (asserted)
+- `configure()` and `start()` can each only be called once (asserted)
+- `start()` asserts if `configure()` has not been called
 - SERCOM hardware pointer validated
 
 ### 4.4 Driving the Component

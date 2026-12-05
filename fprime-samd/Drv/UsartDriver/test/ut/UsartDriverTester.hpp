@@ -38,7 +38,15 @@ class UsartDriverTester : public UsartDriverGTestBase {
     // configure()
     void testConfigureNominal();
     void testConfigureAllParameters();
-    void testConfigureQueuesRxBuffers();
+    void testConfigureTwice();
+
+    // start()
+    void testStartNominal();
+    void testStartQueuesRxBuffers();
+    void testStartBeforeConfigure();
+    void testStartTwice();
+    void testSchedInBeforeStart();
+    void testSendSyncBeforeStart();
 
     // send() / TX path
     void testSendNominal();
@@ -86,10 +94,13 @@ class UsartDriverTester : public UsartDriverGTestBase {
     //! Reset both the tester history and the stub hardware state
     void resetTest();
 
-    //! Configure the component with the standard 115200 8N1 LSB-first setup.
-    //! Also captures the two RX buffer base addresses from the dmaQueueOut
-    //! history (destAddr of each RX transfer) so RX tests can validate the
-    //! forwarded buffer pointers without touching the component's private state.
+    //! Call configure() with the standard 115200 8N1 LSB-first setup, without start()
+    void configureHardware();
+
+    //! configureHardware() followed by start(). Also captures the two RX buffer
+    //! base addresses from the dmaQueueOut history (destAddr of each RX transfer)
+    //! so RX tests can validate the forwarded buffer pointers without touching the
+    //! component's private state.
     void configureStandard();
 
     //! Base address (truncated as the driver does) of RX buffer A or B, as
@@ -126,7 +137,7 @@ class UsartDriverTester : public UsartDriverGTestBase {
     //! Backing store for TX test buffers
     U8 m_tx_data[64];
 
-    //! RX buffer base addresses captured from configure()'s dmaQueueOut calls
+    //! RX buffer base addresses captured from start()'s dmaQueueOut calls
     U32 m_rx_buffer_addr[2];
 };
 

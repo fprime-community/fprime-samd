@@ -29,6 +29,7 @@ UsartDriver::UsartDriver(const char* const compName)
       m_sercom(SercomKind::SERCOM_0),
       m_active_rx(RxDmaBufferID::INVALID),
       m_configured(false),
+      m_started(false),
       m_active_processed(0),
       m_rxOverflows(0),
       m_schedSkips(0),
@@ -62,11 +63,14 @@ void UsartDriver::configure(SercomKind sercom,
     this->m_active_rx = RxDmaBufferID::A;
     this->m_active_processed = 0;
 
+    // No port calls past this point: configure() must stay safe to call before
+    // init() (see the header). Anything that talks to other components goes in start().
     this->m_configured = true;
+}
 
-    if (this->isConnected_ready_OutputPort(0)) {
-        this->ready_out(0);
-    }
+void UsartDriver::start() {
+    FW_ASSERT(this->m_configured, this->m_sercom);
+    FW_ASSERT(!this->m_started, this->m_sercom);
 
     // Queue the Rx buffer to get the DMA to start reading from the uart
     if (this->isConnected_dmaQueueOut_OutputPort(UsartDriver_DmaChannel::RX)) {
@@ -75,6 +79,13 @@ void UsartDriver::configure(SercomKind sercom,
         this->dmaQueueRxSend(ThinBuffer(this->m_rx[1].data, USART_RX_BUFFER_SIZE));
         this->dmaRxCircular_out(0);
     }
+
+    // schedIn reads the RX DMA channel, so only enable it once the buffers are queued
+    this->m_started = true;
+
+    if (this->isConnected_ready_OutputPort(0)) {
+        this->ready_out(0);
+    }
 }
 
 // ----------------------------------------------------------------------
@@ -82,7 +93,9 @@ void UsartDriver::configure(SercomKind sercom,
 // ----------------------------------------------------------------------
 
 void UsartDriver::schedIn_handler(FwIndexType portNum, U32 context) {
-    if (this->m_configured) {
+    // Before start() the RX DMA channel is empty: reading it would report a full
+    // buffer of garbage, so wait for start() rather than configure()
+    if (this->m_started) {
         // Check the SERCOM RX hardware overflow flag. This is a plain register
         // read (no channel suspend) and is safe to do at any RX rate; it tells us
         // whether the peripheral silently dropped any bytes since the last tick.

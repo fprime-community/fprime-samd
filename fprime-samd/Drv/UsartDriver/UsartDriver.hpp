@@ -91,6 +91,12 @@ class UsartDriver final : public UsartDriverComponentBase {
         BAUD_921600 = 921600,
     };
 
+    //! Configure and enable the SERCOM USART peripheral.
+    //!
+    //! Makes no port calls, so it may be called before init() and connectComponents()
+    //! (e.g. to bring a UART up early for fatal reporting through sendSync).
+    //! sendSync is usable once this returns. Call start() later to begin
+    //! reception and signal ready.
     void configure(SercomKind sercom,
                    RxPinOut rx,
                    TxPinOut tx,
@@ -101,6 +107,13 @@ class UsartDriver final : public UsartDriverComponentBase {
                    DataBits data_bits,
                    StopBits stop_bits,
                    Parity parity);
+
+    //! Arm the RX DMA and signal ready downstream.
+    //!
+    //! Calls output ports, so the component must be initialized and connected
+    //! first: call it from the startTasks phase. With FW_DIRECT_PORT_CALLS the
+    //! port target is selected by instance ID, which is only valid after init().
+    void start();
 
   private:
     // ----------------------------------------------------------------------
@@ -188,8 +201,11 @@ class UsartDriver final : public UsartDriverComponentBase {
     RxBuffer m_rx[2];
     RxDmaBufferID m_active_rx;
 
-    //! Tracks whether configure() as been called or not
+    //! Tracks whether configure() has been called or not
     bool m_configured;
+
+    //! Tracks whether start() has been called (RX DMA armed) or not
+    bool m_started;
 
     U16 m_active_processed;
 
