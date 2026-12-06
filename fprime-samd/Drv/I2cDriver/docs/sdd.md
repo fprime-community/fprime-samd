@@ -62,7 +62,7 @@ non-IDLE (and rejects new requests as busy) between the ISR recording the
 completion and `activeIn` delivering it. `activeIn` must therefore be connected
 for the driver to function.
 
-![alt text](diagram.svg)
+![I2cDriver block diagram](diagram.svg)
 
 Telemetry (`reportTelemetryIn`) and completion delivery (`activeIn`) are both
 driven from rate groups / a cycler in the main context; nothing in the driver's

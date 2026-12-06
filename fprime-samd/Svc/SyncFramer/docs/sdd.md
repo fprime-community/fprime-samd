@@ -22,6 +22,8 @@ buffers, queues, or completion callbacks, so it works with interrupts disabled. 
 
 ## 3. Ports
 
+![SyncFramer block diagram](SyncFramer.svg)
+
 | Kind         | Name           | Port Type             | Usage                                       |
 | ------------ | -------------- | --------------------- | ------------------------------------------- |
 | `sync input` | `comPacketIn`  | `Fw.Com`              | Packet to frame and send                    |

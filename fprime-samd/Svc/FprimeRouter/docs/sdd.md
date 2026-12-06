@@ -57,6 +57,8 @@ sequenceDiagram
 
 ## 4. Ports
 
+![FprimeRouter block diagram](FprimeRouter.svg)
+
 | Kind           | Name                 | Port Type                 | Usage                                                         |
 | -------------- | -------------------- | ------------------------- | ------------------------------------------------------------- |
 | `guarded input`| `dataIn`             | `Svc.ComDataWithContext`  | Deframed packet and its frame context                         |

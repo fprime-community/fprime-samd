@@ -49,6 +49,8 @@ packet-beta
 
 ### Ports
 
+![PrmStorage block diagram](PrmStorage.svg)
+
 | Port | Kind | Connects to |
 |---|---|---|
 | `writeIn` / `writeReturnOut` | sync in / out | `prm.writeOut` / `prm.writeReturnIn` |

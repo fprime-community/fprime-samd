@@ -37,7 +37,7 @@ interrupt-driven `Svc.Cycle` source.
 
 ### Ports
 
-![GpioDriver block diagram showing the Drv.Gpio ports](GpioDriver.svg)
+![GpioDriver block diagram](GpioDriver.svg)
 
 Inherited from the `Drv.Gpio` interface:
 

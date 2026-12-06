@@ -24,6 +24,8 @@ applies.
 
 ## Ports
 
+![StaticTlmPacketizer block diagram](StaticTlmPacketizer.svg)
+
 | Name | Kind | Type | Size | Description |
 |---|---|---|---|---|
 | `pktSendIn` | sync input | `Svc.Sched` | `NUM_TLM_PACKETS` | Send the packet whose id is the port index |

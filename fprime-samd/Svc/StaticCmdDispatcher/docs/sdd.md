@@ -12,6 +12,8 @@ event set is the parent's plus the additions listed under Delta, so **anything n
 under Delta behaves as documented there**. The parent SDD has no requirements; the ones
 below are this component's own.
 
+![StaticCmdDispatcher block diagram](StaticCmdDispatcher.svg)
+
 ## Delta
 
 | Area            | `Baremetal::PassiveCmdDispatcher`                                                   | `Samd21::StaticCmdDispatcher`                                                                                                                                                                                                          |

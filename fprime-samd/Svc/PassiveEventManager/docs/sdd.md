@@ -39,6 +39,8 @@ against runtime input.
 
 ## 4. Ports
 
+![PassiveEventManager block diagram](PassiveEventManager.svg)
+
 | Kind         | Name            | Port Type         | Usage                                         |
 | ------------ | --------------- | ----------------- | --------------------------------------------- |
 | `sync input` | `LogRecv`       | `Fw.Log`          | Events from every component                   |

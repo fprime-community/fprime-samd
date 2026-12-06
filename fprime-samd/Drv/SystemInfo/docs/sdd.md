@@ -49,6 +49,8 @@ exercised on real hardware.
 
 ## 4. Ports
 
+![SystemInfo block diagram](SystemInfo.svg)
+
 | Kind         | Name        | Port Type | Usage                                |
 | ------------ | ----------- | --------- | ------------------------------------- |
 | `time get`   | `timeCaller`| —         | Timestamp source for events/telemetry |

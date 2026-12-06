@@ -136,6 +136,8 @@ suspend) is bounded by `F_CPU` iterations and asserts on timeout.
 
 ## 4. Ports
 
+![DmaDriver block diagram](DmaDriver.svg)
+
 | Kind         | Name                 | Port Type              | Usage                                                     |
 | ------------ | -------------------- | ---------------------- | --------------------------------------------------------- |
 | `sync input` | `sendTransactionIn`  | `Dma.Transaction`      | Queue a transfer on channel `[i]`                         |

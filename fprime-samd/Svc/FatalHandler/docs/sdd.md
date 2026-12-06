@@ -80,6 +80,8 @@ The packet must fit both `Fw::ComBuffer` (`FW_COM_BUFFER_MAX_SIZE`) and the asse
 
 ## 4. Ports
 
+![FatalHandler block diagram](FatalHandler.svg)
+
 | Kind         | Name           | Port Type         | Usage                                                     |
 | ------------ | -------------- | ----------------- | --------------------------------------------------------- |
 | `sync input` | `FatalReceive` | `Svc.FatalEvent`  | A FATAL event was logged; asserts with the port and event ID |
