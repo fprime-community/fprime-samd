@@ -4,13 +4,13 @@
   "passed": 1,
   "failed": 0,
   "skipped": 0,
-  "duration": 1.147,
+  "duration": 0.622,
   "report": "tests/index.html",
   "cases": [
     {
       "name": "fprime-samd_Svc_PassiveRateGroupDriver_ut_exe",
       "status": "passed",
-      "duration": 1.147
+      "duration": 0.622
     }
   ]
 }
