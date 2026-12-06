@@ -28,6 +28,8 @@ its sub-tick counter.
 
 ## 4. Ports
 
+![ProcTime block diagram](ProcTime.svg)
+
 | Kind         | Name      | Port Type | Usage                    |
 | ------------ | --------- | --------- | ------------------------ |
 | `sync input` | `getTime` | `Fw.Time` | Returns the current time |

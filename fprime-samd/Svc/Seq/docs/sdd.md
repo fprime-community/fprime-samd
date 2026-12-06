@@ -133,6 +133,8 @@ the autocoded topology headers:
 
 ## 6. Ports
 
+![Seq block diagram](Seq.svg)
+
 | Kind         | Name                | Port Type         | Usage                                          |
 | ------------ | ------------------- | ----------------- | ---------------------------------------------- |
 | `sync input` | `activeIn`          | `Svc.ActiveSched` | Main-context tick: start/dispatch next command |

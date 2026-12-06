@@ -71,6 +71,8 @@ component, and most drops happen exactly when it has no room.
 
 ## 4. Ports
 
+![Framer block diagram](Framer.svg)
+
 | Kind         | Name               | Port Type             | Usage                                                   |
 | ------------ | ------------------ | --------------------- | ------------------------------------------------------- |
 | `sync input` | `comPacketQueueIn` | `Fw.Com`              | Packet to frame; callable from main context or an ISR   |

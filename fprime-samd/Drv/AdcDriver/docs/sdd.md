@@ -62,6 +62,8 @@ function.
 
 ### 3.2 Ports
 
+![AdcDriver block diagram](AdcDriver.svg)
+
 | Kind         | Name                   | Port Type          | Usage                                                      |
 | ------------ | ----------------------- | ------------------- | ----------------------------------------------------------- |
 | `sync input` | `readAdc[ADC_CHANNEL_COUNT]`  | `Samd21.AdcRead`    | Start a conversion on the port's bound channel               |

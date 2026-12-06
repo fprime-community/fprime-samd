@@ -286,6 +286,8 @@ completes, the database stays busy.
 
 ### Ports
 
+![StaticPrmDb block diagram](StaticPrmDb.svg)
+
 | Port | Kind | Meaning |
 |---|---|---|
 | `getPrm` / `setPrm` | sync in | Framework parameter interface. During a save or load, `getPrm` returns `INVALID` for every parameter and `setPrm` is dropped with `DroppingPrmSave` |

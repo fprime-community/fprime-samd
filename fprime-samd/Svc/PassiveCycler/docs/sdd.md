@@ -36,6 +36,8 @@ completion work there, including port calls that are not interrupt-safe.
 
 ## 4. Ports
 
+![PassiveCycler block diagram](PassiveCycler.svg)
+
 | Kind     | Name       | Port Type          | Usage                                                         |
 | -------- | ---------- | ------------------ | ------------------------------------------------------------- |
 | `output` | `cycleOut` | `Svc.ActiveSched`  | Main-context work; connect to each component's `activeIn` port |

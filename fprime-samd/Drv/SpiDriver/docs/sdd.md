@@ -57,6 +57,8 @@ selects on `FPRIME_PLATFORM`.
 
 ### 3.1 Ports
 
+![SpiDriver block diagram](SpiDriver.svg)
+
 | Kind | Name | Type | Notes |
 | ---- | ---- | ---- | ----- |
 | guarded input | `SpiWriteRead[Drv.AsyncSpiCfg.SpiDriverPorts]` | `Drv.SpiWriteReadRequest` | from `Drv.AsyncGuardedSpi`; index = chip-select slot |

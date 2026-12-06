@@ -1,0 +1,169 @@
+<svg id="sprotty_root" xmlns="http://www.w3.org/2000/svg" version="1.1" width="272" height="139" viewBox="-8 -8 272 139" class="sprotty-graph fpp-theme-light"><style><![CDATA[/* The VS Code theme variables `diagram.css` reads, for a standalone SVG. In the
+   webview the editor theme defines them; here the `fpp-theme-*` class the
+   renderer puts on the root `<svg>` does. */
+
+svg.fpp-theme-light {
+    --vscode-button-background: #cfe3f7;
+    --vscode-foreground: #1f1f1f;
+    --vscode-editorActiveLineNumber-foreground: #4a4a4a;
+    --vscode-list-focusHighlightForeground: #0066bf;
+    background-color: #ffffff;
+}
+
+svg.fpp-theme-dark {
+    --vscode-button-background: #0e639c;
+    --vscode-foreground: #cccccc;
+    --vscode-editorActiveLineNumber-foreground: #c6c6c6;
+    --vscode-list-focusHighlightForeground: #2aaaff;
+    background-color: #1e1e1e;
+}
+
+svg {
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+.sprotty-node {
+    stroke: var(--vscode-editorActiveLineNumber-foreground);
+}
+
+/* The webview measures each label and shifts it so its top, not its baseline,
+   sits at the label's position. A standalone document cannot measure, so hang
+   the text from its position instead. The property is not inherited, so the
+   lines of a multi-line label need it too. */
+.sprotty-label,
+.sprotty-label tspan {
+    dominant-baseline: text-before-edge;
+}
+svg:focus {
+    outline: none;
+    border: none;
+}
+
+.sprotty-node {
+    fill: var(--vscode-button-background)
+}
+
+.sprotty-node.selected {
+    stroke-width: 2;
+    fill: var(--vscode-list-focusHighlightForeground);
+    /* fill: var(--vscode-editor-selectionHighlightBackground); A very nice muted color. */
+}
+
+.sprotty-label {
+    fill: var(--vscode-foreground);
+}
+
+.sprotty-port {
+    fill: var(--vscode-foreground);
+    stroke: #7b337d;
+    stroke-width: 1;
+}
+
+.sprotty-edge .sprotty-label {
+    fill: var(--vscode-editorActiveLineNumber-foreground);
+}
+
+tspan {
+    stroke-width: 1px;
+}
+
+.sprotty-edge {
+    fill: none;
+    stroke: var(--vscode-editorActiveLineNumber-foreground);
+}
+
+.sprotty-edge-arrow {
+    fill: var(--vscode-editorActiveLineNumber-foreground);
+    stroke-width: 0;
+}
+
+.sprotty-edge>.sprotty-routing-handle {
+    fill: var(--vscode-editor-selectionBackground);
+    stroke: none;
+    z-index: 1000;
+}
+
+.sprotty-edge>.sprotty-routing-handle[data-kind='line'] {
+    opacity: 0.35;
+}
+
+.sprotty-edge.selected {
+    stroke: orange;
+}
+
+.sprotty-edge.mouseover {
+    stroke: orange;
+}
+
+.sprotty-hidden {
+    width: 0px;
+    height: 0px;
+}
+
+.component-active {
+    /* Green expresses the notion of "go". */
+    stroke: #3FB984;
+}
+
+.component-queued {
+    /* Queued components do not have special borders. */
+}
+
+.component-passive {
+    /* Red expresses the notion of "caution", because the component is synchronous. */
+    stroke: #fe92a8;
+}
+
+.port-sync {
+    /* Red expresses the notion of "caution", because the component is synchronous. */
+    fill: #fe92a8;
+}
+
+.port-async {
+    /* Async ports do not have special borders. */
+}
+
+.port-guarded {
+    fill: #FDD35C;
+    /* Yellow expresses the notion of "wait", because the port is guarded. */
+}
+
+/* --- state machine diagrams --- */
+
+.sm-state {
+    fill: var(--vscode-button-background);
+    stroke: #4a90d9;
+}
+
+.sm-state.selected {
+    stroke-width: 3px;
+    fill: var(--vscode-list-focusHighlightForeground);
+}
+
+.sm-choice {
+    fill: #FDD35C;
+    /* Yellow diamond, matching the "guarded decision" notion. */
+    stroke: #7b337d;
+}
+
+.sm-initial {
+    fill: var(--vscode-foreground);
+    stroke: none;
+}
+
+/* All diagram labels: force a light, readable sans-serif. The webview otherwise
+   inherits VS Code's (often monospace/bold) editor font, which renders the small
+   state-machine labels unreadable. `!important` beats the inline styles sprotty
+   emits on the <text> elements. */
+.sprotty-label,
+text.sprotty-label,
+.sprotty-label tspan {
+    font-weight: normal !important;
+    font-size: 11px !important;
+    fill: var(--vscode-foreground);
+}
+
+.choice tspan {
+    color: #000;
+    fill: #000;
+}]]></style><g transform="scale(1) translate(0,0)"><g id="sprotty_Samd21.FatalHandler" transform="translate(95, 12)" class="component"><rect width="77" height="99" rx="10" class="sprotty-node task component-passive"></rect><text class="node:component sprotty-label node:component" id="sprotty_Samd21.FatalHandler.label.name" transform="translate(5, 43)">FatalHandler</text><g id="sprotty_Samd21.FatalHandler.FatalReceive.0" transform="translate(-10, 44.5)"><rect width="10" height="10" class="sprotty-port port-sync"></rect><text class="port sprotty-label port" id="sprotty_Samd21.FatalHandler.FatalReceive.0.label" transform="translate(-73, -1.5)">FatalReceive</text></g><g id="sprotty_Samd21.FatalHandler.fatalOut.0" transform="translate(77, 10)"><rect width="10" height="10" class="sprotty-port"></rect><text class="port sprotty-label port" id="sprotty_Samd21.FatalHandler.fatalOut.0.label" transform="translate(15, -1.5)">fatalOut</text></g><g id="sprotty_Samd21.FatalHandler.logOut.0" transform="translate(77, 33)"><rect width="10" height="10" class="sprotty-port"></rect><text class="port sprotty-label port" id="sprotty_Samd21.FatalHandler.logOut.0.label" transform="translate(15, -1.5)">logOut</text></g><g id="sprotty_Samd21.FatalHandler.logTextOut.0" transform="translate(77, 56)"><rect width="10" height="10" class="sprotty-port"></rect><text class="port sprotty-label port" id="sprotty_Samd21.FatalHandler.logTextOut.0.label" transform="translate(15, -1.5)">logTextOut</text></g><g id="sprotty_Samd21.FatalHandler.timeGet.0" transform="translate(77, 79)"><rect width="10" height="10" class="sprotty-port"></rect><text class="port sprotty-label port" id="sprotty_Samd21.FatalHandler.timeGet.0.label" transform="translate(15, -1.5)">timeGet</text></g></g></g></svg>

@@ -25,6 +25,8 @@ The driver configures the RTC to generate periodic interrupts while remaining op
 
 `Samd21::RtcDriver` is a passive component that implements the `Drv.Tick` interface.
 
+![RtcDriver block diagram](RtcDriver.svg)
+
 ### 3.2 Ports
 
 | Kind          | Name         | Port Type         | Usage                                            |

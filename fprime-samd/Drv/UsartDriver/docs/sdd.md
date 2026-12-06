@@ -25,6 +25,8 @@ The driver uses a dual-buffer circular receive strategy with DMA channels for bo
 
 `Samd21::UsartDriver` is a passive component that uses a custom `AsyncNonQueuedByteStreamDriver` interface defined in the same FPP file. This interface is based on the F´ `Drv.ByteStreamDriver` pattern but is specifically designed for baremetal deployments using passive cycling and DMA. Unlike the standard `Drv.ByteStreamDriver`, this component requires explicit wiring to a `PassiveCycler` (via `activeIn`) to function, and is recommended to be wired to a rate group (via `schedIn`) to extract partial RX frames.
 
+![UsartDriver block diagram](UsartDriver.svg)
+
 ### 3.2 Ports
 
 | Kind         | Name             | Port Type              | Usage                                                                                                     |

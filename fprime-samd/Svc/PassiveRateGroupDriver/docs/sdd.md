@@ -36,6 +36,8 @@ Both channels are written on every tick.
 
 ## 4. Ports
 
+![PassiveRateGroupDriver block diagram](PassiveRateGroupDriver.svg)
+
 | Kind        | Name       | Port Type   | Usage                                                         |
 | ----------- | ---------- | ----------- | ------------------------------------------------------------- |
 | `sync input` | `CycleIn`  | `Svc.Cycle` | System tick, from `rateDriver.CycleOut`                       |
