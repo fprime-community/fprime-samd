@@ -1,0 +1,66 @@
+# unit-test console output: Svc/SyncTmFramer
+
+==============================================================================
+PASSED  fprime-samd_Svc_SyncTmFramer_ut_exe  (1.18s)
+==============================================================================
+[STest::Random] Generated seed 222392 from system time
+[==========] Running 8 tests from 2 test suites.
+[----------] Global test environment set-up.
+[----------] 5 tests from Nominal
+[ RUN      ] Nominal.testFrameLayout
+
+***************************************
+(RQ)       SAMD21-SYNCTMFRAMER-001: SyncTmFramer shall send each packet received on comPacketIn as one ComCfg::TmFrameFixedSize CCSDS TM Transfer Frame with the layout Samd21::TmFramer uses: SCID ComCfg::SpacecraftId, VCID 1, no OCF, first header pointer 0, the packet as the first Space Packet with its descriptor as APID, an idle Space Packet over the rest of the data field, and a CRC-16/CCITT-FALSE FECF
+***************************************
+[       OK ] Nominal.testFrameLayout (0 ms)
+[ RUN      ] Nominal.testPacketSizes
+
+***************************************
+(RQ)       SAMD21-SYNCTMFRAMER-002: SyncTmFramer shall frame every packet size from the descriptor size up to FW_COM_BUFFER_MAX_SIZE that leaves the data field exactly full or with room for an idle packet
+***************************************
+[       OK ] Nominal.testPacketSizes (40 ms)
+[ RUN      ] Nominal.testGroundDeframes
+
+***************************************
+(RQ)       SAMD21-SYNCTMFRAMER-003: A frame sent by SyncTmFramer shall carry a FECF that detects any single corrupted bit
+***************************************
+[       OK ] Nominal.testGroundDeframes (25 ms)
+[ RUN      ] Nominal.testCounts
+
+***************************************
+(RQ)       SAMD21-SYNCTMFRAMER-004: SyncTmFramer shall increment its frame counts (mod 256) and its Space Packet sequence count (mod 16384) after each frame, and send the whole frame before comPacketIn returns
+***************************************
+[       OK ] Nominal.testCounts (1094 ms)
+[ RUN      ] Nominal.testDrvConnectedNoOp
+
+***************************************
+(RQ)       SAMD21-SYNCTMFRAMER-008: SyncTmFramer shall frame packets without waiting for drvConnected, and drvConnected shall have no effect
+***************************************
+[       OK ] Nominal.testDrvConnectedNoOp (0 ms)
+[----------] 5 tests from Nominal (1162 ms total)
+
+[----------] 3 tests from OffNominal
+[ RUN      ] OffNominal.testRejectedSizes
+
+***************************************
+(RQ)       SAMD21-SYNCTMFRAMER-005: SyncTmFramer shall send nothing, without asserting, for a packet shorter than a descriptor, larger than one frame carries, or leaving a data field remainder too small for an idle packet
+***************************************
+[       OK ] OffNominal.testRejectedSizes (0 ms)
+[ RUN      ] OffNominal.testDriverErrorIgnored
+
+***************************************
+(RQ)       SAMD21-SYNCTMFRAMER-006: SyncTmFramer shall send the whole frame regardless of the status drvSendOut returns, without asserting
+***************************************
+[       OK ] OffNominal.testDriverErrorIgnored (0 ms)
+[ RUN      ] OffNominal.testUnconnected
+
+***************************************
+(RQ)       SAMD21-SYNCTMFRAMER-007: SyncTmFramer shall do nothing, without asserting, when drvSendOut is not connected
+***************************************
+[       OK ] OffNominal.testUnconnected (0 ms)
+[----------] 3 tests from OffNominal (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 8 tests from 2 test suites ran. (1163 ms total)
+[  PASSED  ] 8 tests.
+

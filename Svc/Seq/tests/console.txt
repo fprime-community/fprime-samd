@@ -1,9 +1,9 @@
 # unit-test console output: Svc/Seq
 
 ==============================================================================
-PASSED  fprime-samd_Svc_Seq_ut_exe  (0.05s)
+PASSED  fprime-samd_Svc_Seq_ut_exe  (0.04s)
 ==============================================================================
-[STest::Random] Generated seed 664971 from system time
+[STest::Random] Generated seed 402473 from system time
 [==========] Running 32 tests from 6 test suites.
 [----------] Global test environment set-up.
 [----------] 10 tests from SequenceExecution
@@ -20,7 +20,7 @@ Execute the GENERIC action end to end, verifying command order, args, and byte o
 ***************************************
 (RQ)       SAMD21-SEQ-002
 ***************************************
-[       OK ] SequenceExecution.GenericSequence (2 ms)
+[       OK ] SequenceExecution.GenericSequence (1 ms)
 [ RUN      ] SequenceExecution.RunCommandPendsUntilActive
 
 ***************************************
@@ -107,7 +107,7 @@ A command truncated within the cmdSize field emits InvalidSequence.
 (RQ)       SAMD21-SEQ-008
 ***************************************
 [       OK ] SequenceExecution.TruncatedCmdSizeFails (0 ms)
-[----------] 10 tests from SequenceExecution (9 ms total)
+[----------] 10 tests from SequenceExecution (5 ms total)
 
 [----------] 3 tests from WaitTicks
 [ RUN      ] WaitTicks.ZeroResumesNextTick
@@ -183,7 +183,7 @@ WAIT_UNTIL on a time base the FSW clock never reports never wakes.
 (RQ)       SAMD21-SEQ-006
 ***************************************
 [       OK ] WaitUntil.MismatchedBaseNeverWakes (0 ms)
-[----------] 4 tests from WaitUntil (2 ms total)
+[----------] 4 tests from WaitUntil (1 ms total)
 
 [----------] 4 tests from RunOnError
 [ RUN      ] RunOnError.StartsRecovery
@@ -226,7 +226,7 @@ The armed recovery is one-shot: a second failure does not re-trigger it.
 (RQ)       SAMD21-SEQ-005
 ***************************************
 [       OK ] RunOnError.IsOneShot (0 ms)
-[----------] 4 tests from RunOnError (3 ms total)
+[----------] 4 tests from RunOnError (1 ms total)
 
 [----------] 6 tests from Cancel
 [ RUN      ] Cancel.WhileSleeping
@@ -289,7 +289,7 @@ CANCEL clears an armed RUN_ON_ERROR recovery table.
 (RQ)       SAMD21-SEQ-007
 ***************************************
 [       OK ] Cancel.ClearsRunOnError (0 ms)
-[----------] 6 tests from Cancel (5 ms total)
+[----------] 6 tests from Cancel (2 ms total)
 
 [----------] 5 tests from ErrorBehavior
 [ RUN      ] ErrorBehavior.SetCommandResponds
@@ -346,9 +346,9 @@ The error behavior resets to ABORT when a new sequence starts.
 (RQ)       SAMD21-SEQ-009
 ***************************************
 [       OK ] ErrorBehavior.ResetsOnSequenceStart (0 ms)
-[----------] 5 tests from ErrorBehavior (4 ms total)
+[----------] 5 tests from ErrorBehavior (3 ms total)
 
 [----------] Global test environment tear-down
-[==========] 32 tests from 6 test suites ran. (28 ms total)
+[==========] 32 tests from 6 test suites ran. (16 ms total)
 [  PASSED  ] 32 tests.
 

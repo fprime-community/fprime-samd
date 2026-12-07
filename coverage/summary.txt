@@ -56,14 +56,18 @@ lib/fprime-samd/fprime-samd/Svc/StaticTlmPacketizer/StaticTlmPacketizer.cpp
                                               32      32   100%
 lib/fprime-samd/fprime-samd/Svc/SyncFramer/SyncFramer.cpp
                                               25      25   100%
+lib/fprime-samd/fprime-samd/Svc/SyncTmFramer/SyncTmFramer.cpp
+                                              67      67   100%
 lib/fprime-samd/fprime-samd/Svc/ThinBufferManager/ThinBufferManager.cpp
                                              103     102    99%   39
+lib/fprime-samd/fprime-samd/Svc/TmFrameLayout/TmFrameLayout.hpp
+                                               2       2   100%
 lib/fprime-samd/fprime-samd/Svc/TmFramer/TmFramer.cpp
-                                             163     160    98%   69-70,209
+                                             176     175    99%   245
 lib/fprime-samd/fprime-samd/Svc/Types/PrmRecord.cpp
                                               41      41   100%
 lib/fprime-samd/fprime-samd/Svc/Types/PrmRecord.hpp
                                                6       6   100%
 ------------------------------------------------------------------------------
-TOTAL                                       2235    2183    97%
+TOTAL                                       2317    2267    97%
 ------------------------------------------------------------------------------

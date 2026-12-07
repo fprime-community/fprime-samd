@@ -32,7 +32,7 @@ pre {
   white-space: pre-wrap; word-break: break-word;
 }
 .empty { color: #57606a; padding: 0.75rem 1rem; border-top: 1px solid #d0d7de; margin: 0; }
-</style></head><body><h1>Unit-test console output &mdash; <code>Svc/PassiveEventManager</code></h1><div class="meta"><span class="pill passed">passed</span> 1 passed &middot; 0.09s &middot; <a href="../../../index.html">← back to the module list</a> &middot; <a href="console.txt">plain text</a></div><details><summary><span class="pill passed">passed</span><span class="name">fprime-samd_Svc_PassiveEventManager_ut_exe</span><span class="time">0.09s</span></summary><pre>[STest::Random] Generated seed 904546 from system time
+</style></head><body><h1>Unit-test console output &mdash; <code>Svc/PassiveEventManager</code></h1><div class="meta"><span class="pill passed">passed</span> 1 passed &middot; 0.05s &middot; <a href="../../../index.html">← back to the module list</a> &middot; <a href="console.txt">plain text</a></div><details><summary><span class="pill passed">passed</span><span class="name">fprime-samd_Svc_PassiveEventManager_ut_exe</span><span class="time">0.05s</span></summary><pre>[STest::Random] Generated seed 287985 from system time
 [==========] Running 9 tests from 3 test suites.
 [----------] Global test environment set-up.
 [----------] 5 tests from Nominal
@@ -53,7 +53,7 @@ pre {
 ***************************************
 (RQ)       SAMD21-PASSIVEEVENTMANAGER-003: PassiveEventManager shall send events whose arguments fit in a com buffer after the log packet header, from no arguments up to FW_COM_BUFFER_MAX_SIZE in total
 ***************************************
-[       OK ] Nominal.testArgumentSizes (6 ms)
+[       OK ] Nominal.testArgumentSizes (3 ms)
 [ RUN      ] Nominal.testFatalAnnounced
 
 ***************************************
@@ -66,7 +66,7 @@ pre {
 (RQ)       SAMD21-PASSIVEEVENTMANAGER-005: PassiveEventManager shall send a FATAL event&#x27;s packet before announcing it, so the packet is out before the fatal handler takes over
 ***************************************
 [       OK ] Nominal.testFatalPacketBeforeAnnounce (0 ms)
-[----------] 5 tests from Nominal (8 ms total)
+[----------] 5 tests from Nominal (4 ms total)
 
 [----------] 1 test from Random
 [ RUN      ] Random.testRandomEvents
@@ -74,8 +74,8 @@ pre {
 ***************************************
 Random events of random severity and size; every one is sent, only FATALs are announced
 ***************************************
-[       OK ] Random.testRandomEvents (54 ms)
-[----------] 1 test from Random (54 ms total)
+[       OK ] Random.testRandomEvents (28 ms)
+[----------] 1 test from Random (28 ms total)
 
 [----------] 3 tests from OffNominal
 [ RUN      ] OffNominal.testOversizedEventDropped
@@ -96,9 +96,9 @@ Random events of random severity and size; every one is sent, only FATALs are an
 (RQ)       SAMD21-PASSIVEEVENTMANAGER-008: PassiveEventManager shall accept events, including FATAL events, with PktSend or FatalAnnounce unconnected
 ***************************************
 [       OK ] OffNominal.testUnconnectedOutputs (0 ms)
-[----------] 3 tests from OffNominal (1 ms total)
+[----------] 3 tests from OffNominal (0 ms total)
 
 [----------] Global test environment tear-down
-[==========] 9 tests from 3 test suites ran. (65 ms total)
+[==========] 9 tests from 3 test suites ran. (33 ms total)
 [  PASSED  ] 9 tests.
 </pre></details></body></html>

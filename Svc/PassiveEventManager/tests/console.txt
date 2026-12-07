@@ -1,9 +1,9 @@
 # unit-test console output: Svc/PassiveEventManager
 
 ==============================================================================
-PASSED  fprime-samd_Svc_PassiveEventManager_ut_exe  (0.09s)
+PASSED  fprime-samd_Svc_PassiveEventManager_ut_exe  (0.05s)
 ==============================================================================
-[STest::Random] Generated seed 904546 from system time
+[STest::Random] Generated seed 287985 from system time
 [==========] Running 9 tests from 3 test suites.
 [----------] Global test environment set-up.
 [----------] 5 tests from Nominal
@@ -24,7 +24,7 @@ PASSED  fprime-samd_Svc_PassiveEventManager_ut_exe  (0.09s)
 ***************************************
 (RQ)       SAMD21-PASSIVEEVENTMANAGER-003: PassiveEventManager shall send events whose arguments fit in a com buffer after the log packet header, from no arguments up to FW_COM_BUFFER_MAX_SIZE in total
 ***************************************
-[       OK ] Nominal.testArgumentSizes (6 ms)
+[       OK ] Nominal.testArgumentSizes (3 ms)
 [ RUN      ] Nominal.testFatalAnnounced
 
 ***************************************
@@ -37,7 +37,7 @@ PASSED  fprime-samd_Svc_PassiveEventManager_ut_exe  (0.09s)
 (RQ)       SAMD21-PASSIVEEVENTMANAGER-005: PassiveEventManager shall send a FATAL event's packet before announcing it, so the packet is out before the fatal handler takes over
 ***************************************
 [       OK ] Nominal.testFatalPacketBeforeAnnounce (0 ms)
-[----------] 5 tests from Nominal (8 ms total)
+[----------] 5 tests from Nominal (4 ms total)
 
 [----------] 1 test from Random
 [ RUN      ] Random.testRandomEvents
@@ -45,8 +45,8 @@ PASSED  fprime-samd_Svc_PassiveEventManager_ut_exe  (0.09s)
 ***************************************
 Random events of random severity and size; every one is sent, only FATALs are announced
 ***************************************
-[       OK ] Random.testRandomEvents (54 ms)
-[----------] 1 test from Random (54 ms total)
+[       OK ] Random.testRandomEvents (28 ms)
+[----------] 1 test from Random (28 ms total)
 
 [----------] 3 tests from OffNominal
 [ RUN      ] OffNominal.testOversizedEventDropped
@@ -67,9 +67,9 @@ Random events of random severity and size; every one is sent, only FATALs are an
 (RQ)       SAMD21-PASSIVEEVENTMANAGER-008: PassiveEventManager shall accept events, including FATAL events, with PktSend or FatalAnnounce unconnected
 ***************************************
 [       OK ] OffNominal.testUnconnectedOutputs (0 ms)
-[----------] 3 tests from OffNominal (1 ms total)
+[----------] 3 tests from OffNominal (0 ms total)
 
 [----------] Global test environment tear-down
-[==========] 9 tests from 3 test suites ran. (65 ms total)
+[==========] 9 tests from 3 test suites ran. (33 ms total)
 [  PASSED  ] 9 tests.
 
