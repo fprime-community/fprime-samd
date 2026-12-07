@@ -21,6 +21,24 @@ static constexpr U32 TXC_WAIT_LIMIT = F_CPU / 100;
 //! deep, so twice that is ample
 static constexpr U32 RX_DRAIN_LIMIT = 4;
 
+//! CTRLA.FORM: plain SPI frame (address-recognition frames, 0x2, are client-mode only)
+static constexpr U8 SPI_FORM_SPI_FRAME = 0x0;
+
+//! CTRLA.DIPO: SERCOM pad used for MISO
+static constexpr U8 SPI_DIPO_PAD0 = 0x0;
+static constexpr U8 SPI_DIPO_PAD1 = 0x1;
+static constexpr U8 SPI_DIPO_PAD2 = 0x2;
+static constexpr U8 SPI_DIPO_PAD3 = 0x3;
+
+//! CTRLA.DOPO: pad layout for MOSI / SCK / SS
+static constexpr U8 SPI_DOPO_MOSI0_SCK1_SS2 = 0x0;
+static constexpr U8 SPI_DOPO_MOSI2_SCK3_SS1 = 0x1;
+static constexpr U8 SPI_DOPO_MOSI3_SCK1_SS2 = 0x2;
+static constexpr U8 SPI_DOPO_MOSI0_SCK3_SS1 = 0x3;
+
+//! CTRLB.CHSIZE: 8-bit characters
+static constexpr U8 SPI_CHSIZE_8_BIT = 0x0;
+
 // Bound hardware synchronization waits to ~1s (F_CPU cycles), matching the
 // pattern used in RtcDriver/DmaDriver/UsartDriver/I2cDriver. A stuck sync flag
 // asserts rather than hanging the CPU forever.
@@ -164,21 +182,21 @@ void SpiHal::configure(SercomKind sercom,
 
     // Frame format: plain SPI frame (CTRLA.FORM = 0x0). Address-recognition
     // frames (0x2) are only meaningful in client mode.
-    ctrla.bit.FORM = 0x0;
+    ctrla.bit.FORM = SPI_FORM_SPI_FRAME;
 
     // Data In Pinout: SERCOM pad used for MISO (CTRLA.DIPO)
     switch (data_in_pinout) {
         case SpiDriver::DataInPinout::PAD0:
-            ctrla.bit.DIPO = 0x0;
+            ctrla.bit.DIPO = SPI_DIPO_PAD0;
             break;
         case SpiDriver::DataInPinout::PAD1:
-            ctrla.bit.DIPO = 0x1;
+            ctrla.bit.DIPO = SPI_DIPO_PAD1;
             break;
         case SpiDriver::DataInPinout::PAD2:
-            ctrla.bit.DIPO = 0x2;
+            ctrla.bit.DIPO = SPI_DIPO_PAD2;
             break;
         case SpiDriver::DataInPinout::PAD3:
-            ctrla.bit.DIPO = 0x3;
+            ctrla.bit.DIPO = SPI_DIPO_PAD3;
             break;
         default:
             FW_ASSERT(false, static_cast<FwAssertArgType>(data_in_pinout));
@@ -188,16 +206,16 @@ void SpiHal::configure(SercomKind sercom,
     // Data Out Pinout: pad layout for MOSI/SCK/SS (CTRLA.DOPO)
     switch (data_out_pinout) {
         case SpiDriver::DataOutPinout::MOSI_0_SCK_1_CS_2:
-            ctrla.bit.DOPO = 0x0;
+            ctrla.bit.DOPO = SPI_DOPO_MOSI0_SCK1_SS2;
             break;
         case SpiDriver::DataOutPinout::MOSI_2_SCK_3_CS_1:
-            ctrla.bit.DOPO = 0x1;
+            ctrla.bit.DOPO = SPI_DOPO_MOSI2_SCK3_SS1;
             break;
         case SpiDriver::DataOutPinout::MOSI_3_SCK_1_CS_2:
-            ctrla.bit.DOPO = 0x2;
+            ctrla.bit.DOPO = SPI_DOPO_MOSI3_SCK1_SS2;
             break;
         case SpiDriver::DataOutPinout::MOSI_0_SCK_3_CS_1:
-            ctrla.bit.DOPO = 0x3;
+            ctrla.bit.DOPO = SPI_DOPO_MOSI0_SCK3_SS1;
             break;
         default:
             FW_ASSERT(false, static_cast<FwAssertArgType>(data_out_pinout));
@@ -231,7 +249,7 @@ void SpiHal::configure(SercomKind sercom,
     }
 
     // Character size: 8-bit characters (CTRLB.CHSIZE = 0x0)
-    ctrlb.bit.CHSIZE = 0x0;
+    ctrlb.bit.CHSIZE = SPI_CHSIZE_8_BIT;
 
     // Enable the receiver so read data is shifted into DATA (CTRLB.RXEN)
     ctrlb.bit.RXEN = 1;

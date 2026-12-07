@@ -21,7 +21,7 @@ module Samd21 {
         time get port timeGetOut
 
         @ Number of packets dropped for lack of buffer space or lost in a failed driver send
-        telemetry DroppedPackets: U32
+        telemetry DroppedPackets: U32 id 0
 
     }
 }

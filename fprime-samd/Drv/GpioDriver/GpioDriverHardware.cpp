@@ -20,8 +20,14 @@ namespace {
 //! Edge detection requires GCLK_EIC to be running.
 constexpr U8 GCLK_ID_FOR_EIC = 0x05;
 
-//! Number of EIC external interrupt lines (EXTINT[0..15]); a pin maps to line pinIdx % this.
-constexpr U8 EXTINT_LINE_COUNT = 16;
+//! Number of EXTINT lines whose SENSE fields share one EIC CONFIGn register (CONFIGn is 32 bits wide).
+constexpr U8 EXTINT_LINES_PER_CONFIG_REG = 8;
+
+//! Width in bits of each EXTINT line's field (SENSEn + FILTENn) within a CONFIGn register.
+constexpr U8 EIC_CONFIG_FIELD_WIDTH_BITS = 4;
+
+//! Number of pins sharing one PMUX register (even pin in PMUXE, odd pin in PMUXO).
+constexpr U8 PINS_PER_PMUX_REG = 2;
 
 //! Peripheral multiplexer function that routes a PORT pin to its EIC EXTINT line.
 //! EXTINT is always peripheral function A (mux value 0) on the SAMD21.
@@ -86,10 +92,11 @@ void GpioHal::configureExternalInterrupt(U8 groupIdx, U8 pinIdx, GpioDriver::Ext
 
     // Route the pin to its EIC EXTINT line via peripheral function A.
     portGroup.PINCFG[pinIdx].reg |= static_cast<U8>(PORT_PINCFG_PMUXEN);
-    if ((pinIdx & 1) == 0) {
-        portGroup.PMUX[pinIdx >> 1].bit.PMUXE = EXTINT_PMUX_FUNCTION;
+    const U8 pmuxIdx = pinIdx / PINS_PER_PMUX_REG;
+    if ((pinIdx % PINS_PER_PMUX_REG) == 0) {
+        portGroup.PMUX[pmuxIdx].bit.PMUXE = EXTINT_PMUX_FUNCTION;
     } else {
-        portGroup.PMUX[pinIdx >> 1].bit.PMUXO = EXTINT_PMUX_FUNCTION;
+        portGroup.PMUX[pmuxIdx].bit.PMUXO = EXTINT_PMUX_FUNCTION;
     }
 
     // 1. Enable the EIC APB clock.
@@ -101,8 +108,8 @@ void GpioHal::configureExternalInterrupt(U8 groupIdx, U8 pinIdx, GpioDriver::Ext
 
     // The EXTINT line, the CONFIG register holding it, and the SENSE bit offset within.
     const U8 extint = pinIdx % EXTINT_LINE_COUNT;
-    const U8 configIdx = extint / 8;
-    const U8 senseShift = static_cast<U8>((extint % 8) * 4);
+    const U8 configIdx = extint / EXTINT_LINES_PER_CONFIG_REG;
+    const U8 senseShift = static_cast<U8>((extint % EXTINT_LINES_PER_CONFIG_REG) * EIC_CONFIG_FIELD_WIDTH_BITS);
     const U32 senseMask = static_cast<U32>(EIC_CONFIG_SENSE0_Msk) << senseShift;
     const U32 lineMask = static_cast<U32>(1) << extint;
 

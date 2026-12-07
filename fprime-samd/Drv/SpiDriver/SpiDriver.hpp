@@ -126,6 +126,15 @@ class SpiDriver final : public SpiDriverComponentBase {
     //! Largest BAUD register value (8-bit register in SPI host mode)
     static constexpr U32 MAX_BAUD_REGISTER = 0xFF;
 
+    //! Hertz per kilohertz
+    static constexpr U32 HZ_PER_KHZ = 1000;
+
+    //! SCK = fref / (2 * (BAUD + 1)): the host divides the reference clock by at least this
+    static constexpr U32 SCK_DIVIDER = 2;
+
+    //! The divisor in the SCK formula is (BAUD + this)
+    static constexpr U32 BAUD_REGISTER_OFFSET = 1;
+
     //! A latched reply: the caller's buffers and the status to deliver on activeIn.
     struct PendingReply {
         Samd21::ThinBuffer write;

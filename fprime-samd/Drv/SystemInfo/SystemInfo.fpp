@@ -10,16 +10,16 @@ module Samd21 {
         @ channel below fits an 8 byte buffer.
 
         @ Cause of the most recent reset
-        telemetry ResetCause: Samd21.ResetReason
+        telemetry ResetCause: Samd21.ResetReason id 0
 
         @ Leading 64 bits of the project HEAD commit this image was built from
-        telemetry ProjectCommit: U64 format "{x}"
+        telemetry ProjectCommit: U64 id 1 format "{x}"
 
         @ Leading 64 bits of the fprime HEAD commit this image was built from
-        telemetry FprimeCommit: U64 format "{x}"
+        telemetry FprimeCommit: U64 id 2 format "{x}"
 
         @ Leading 64 bits of the fprime-samd HEAD commit this image was built from
-        telemetry SamdCommit: U64 format "{x}"
+        telemetry SamdCommit: U64 id 3 format "{x}"
 
         @ System information gathered at startup
         event SystemInfo(

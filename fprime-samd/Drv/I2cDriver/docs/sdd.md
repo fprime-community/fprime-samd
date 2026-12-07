@@ -193,6 +193,27 @@ stall watchdog (§3.5.2) can force the driver back to `IDLE` and reply to the ca
 with `I2C_OTHER_ERR`. Every `COMPLETE_*` state is drained by the next `activeIn`
 tick, which delivers the reply and returns the driver to `IDLE`.
 
+The write-read handoff, with the stall watchdog as the recovery path:
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant D as I2cDriver
+    participant M as DmaDriver
+    participant S as SERCOM
+    C->>D: writeRead
+    D->>M: queue TX DMA and RX DMA (read pre-armed)
+    D->>S: write ADDR (write, no length mode)
+    M-->>D: dmaReplyIn (TX done)
+    D->>S: enable MB interrupt
+    S-->>D: MB interrupt (master on bus)
+    D->>S: disable MB, write ADDR (read, repeated START)
+    M-->>D: dmaReplyIn (RX done)
+    D->>D: record status, state COMPLETE_WRITE_READ
+    D->>C: writeReadComplete (next activeIn tick)
+    Note over D,S: If the transaction never completes, reportTelemetryIn force-recovers it<br/>and replies I2C_OTHER_ERR
+```
+
 ### 3.5 Error Handling
 
 #### 3.5.1 Bus errors
@@ -201,10 +222,18 @@ The driver enables the SERCOM error interrupt. When a bus error is detected
 (bus error, arbitration lost, an SMBus time-out, or a transaction-length error),
 the driver:
 
-- emits an `I2cBusError` event identifying the error (one per set error flag),
+- emits an `I2cBusError` event identifying the error (one per set error flag; the
+  event is throttled, see below),
 - increments the bus-error telemetry counter, and
 - tears down the in-flight transaction (aborting its DMA) and **records** an error
   status; the matching completion callback fires later from `activeIn`.
+
+All four warning events (`I2cBusError`, `UnexpectedInterrupt`, `InvalidDmaReply`,
+`StalledTransactionRecovered`) are throttled, so a persistent fault cannot flood the
+event log. `I2cBusError` is emitted from the ISR; the throttle counter is atomic and
+safe there. The throttle is re-armed by `CLEAR_ERRORS` (all four events) and, for
+`I2cBusError`, by the next successful transaction delivered from `activeIn`. The
+`BusErrorCount` channel is not throttled and keeps counting every error.
 
 Bus errors most often stem from the physical bus — missing or weak SDA/SCL
 pull-ups, a line held low, or an enabled SMBus time-out tripping on a stalled
@@ -276,7 +305,7 @@ runs, so this is safe.
 | Event     | `UnexpectedInterrupt`         | Interrupt taken in an unexpected state (warning/high)                   |
 | Event     | `InvalidDmaReply`             | DMA reply for the wrong channel/state (warning/high)                    |
 | Event     | `StalledTransactionRecovered` | The stall watchdog force-recovered a wedged transaction (warning/high)  |
-| Command   | `CLEAR_ERRORS`                | Reset the `BusErrorCount` counter                                       |
+| Command   | `CLEAR_ERRORS`                | Reset `BusErrorCount` and re-arm the throttled events                   |
 
 † Diagnostic channels, emitted only when `I2C_ENABLE_DEBUG_TELEMETRY` is non-zero
 (see §3.3.2). `BusErrorCount` and `StallRecoveryCount` are always emitted.

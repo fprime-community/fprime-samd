@@ -106,7 +106,8 @@ module Samd21 {
         event I2cBusError(sercom: SercomKind, err: I2cError) \
             severity warning low \
             id 0 \
-            format "{} I2C Master error: {}"
+            format "{} I2C Master error: {}" \
+            throttle 10
 
         enum I2CInterrupt: U8 {
             MASTER_ON_BUS
@@ -116,7 +117,8 @@ module Samd21 {
         event UnexpectedInterrupt(sercom: SercomKind, err: I2CInterrupt) \
             severity warning high \
             id 1 \
-            format "I2C {} raised a {} interrupt in an expected IDLE state"
+            format "I2C {} raised a {} interrupt in an expected IDLE state" \
+            throttle 5
 
         event InvalidDmaReply(
             sercom: SercomKind
@@ -125,7 +127,8 @@ module Samd21 {
         ) \
             severity warning high \
             id 2 \
-            format "I2C {} got a DMA reply from {} while expecting a reply from {}"
+            format "I2C {} got a DMA reply from {} while expecting a reply from {}" \
+            throttle 5
 
         @ The stall watchdog found a transaction that never completed and force-
         @ recovered the peripheral. The fields are the frozen INTFLAG/STATUS
@@ -139,7 +142,8 @@ module Samd21 {
         ) \
             severity warning high \
             id 3 \
-            format "I2C {} recovered a stalled transaction in state {}: INTFLAG=0x{x} STATUS=0x{x}"
+            format "I2C {} recovered a stalled transaction in state {}: INTFLAG=0x{x} STATUS=0x{x}" \
+            throttle 5
 
         @ Running count of bus errors reported by this I2C peripheral
         telemetry BusErrorCount: U32 id 0
@@ -173,7 +177,7 @@ module Samd21 {
         @ Running count of stalled transactions force-recovered by the watchdog
         telemetry StallRecoveryCount: U32 id 5
 
-        @ Clear the [BusErrorCount] channel
+        @ Clear the [BusErrorCount] channel and re-arm the throttled warning events
         sync command CLEAR_ERRORS opcode 0
     }
 }

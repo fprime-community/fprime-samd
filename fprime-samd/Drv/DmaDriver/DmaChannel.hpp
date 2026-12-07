@@ -14,6 +14,9 @@
 
 namespace Samd21 {
 
+//! The DMAC requires descriptors to be aligned to their 16-byte size (datasheet DMAC BASEADDR/WRBADDR)
+static constexpr U32 DMAC_DESCRIPTOR_ALIGNMENT = 16;
+
 struct DmacDescriptor {
     U16 btctrl;
     U16 btcnt;

@@ -42,6 +42,35 @@ static void waitForI2cSync(Sercom* sercom_hw, U32 mask) {
     FW_ASSERT(limit != 0);
 }
 
+//! CTRLA.SPEED field values
+static constexpr U8 SPEED_STANDARD_FAST = 0x0;  //!< Sm/Fm up to 400 kHz
+static constexpr U8 SPEED_FAST_PLUS = 0x1;      //!< Fm+ up to 1 MHz
+static constexpr U8 SPEED_HIGH = 0x2;           //!< Hs up to 3.4 MHz
+
+//! CTRLA.SDAHOLD field values
+static constexpr U8 SDAHOLD_DISABLED = 0x0;
+static constexpr U8 SDAHOLD_75_NS = 0x1;
+static constexpr U8 SDAHOLD_450_NS = 0x2;
+static constexpr U8 SDAHOLD_600_NS = 0x3;
+
+//! CTRLA.INACTOUT field values
+static constexpr U8 INACTOUT_DISABLED = 0x0;
+static constexpr U8 INACTOUT_55_US = 0x1;
+static constexpr U8 INACTOUT_105_US = 0x2;
+static constexpr U8 INACTOUT_205_US = 0x3;
+
+//! SCL period is 2 * BAUD ticks (BAUDLOW = 0) ...
+static constexpr U32 SCL_HALF_PERIODS = 2;
+
+//! ... plus a fixed 10 GCLK-tick overhead, i.e. BAUD = fGCLK / (2 * fSCL) - 5
+static constexpr U32 BAUD_OVERHEAD_HALF = 5;
+
+//! HSBAUD = fGCLK / (2 * fSCL) - 1
+static constexpr U32 HSBAUD_OVERHEAD_HALF = 1;
+
+//! BAUD and HSBAUD are 8-bit fields
+static constexpr U32 MAX_BAUD_REGISTER = 255;
+
 //! Map the target SCL Frequency to the CTRLA.SPEED transfer-mode field.
 //!
 //! CTRLA.SPEED only selects the electrical/protocol timing mode; the actual
@@ -50,14 +79,14 @@ static U8 speedFieldFor(I2cDriver::Frequency frequency) {
     switch (frequency) {
         case I2cDriver::Frequency::STANDARD_100KHZ:
         case I2cDriver::Frequency::FAST_400KHZ:
-            return 0x0;  // Sm/Fm up to 400 kHz
+            return SPEED_STANDARD_FAST;
         case I2cDriver::Frequency::FAST_PLUS_1MHZ:
-            return 0x1;  // Fm+ up to 1 MHz
+            return SPEED_FAST_PLUS;
         case I2cDriver::Frequency::HIGH_SPEED_3400KHZ:
-            return 0x2;  // Hs up to 3.4 MHz
+            return SPEED_HIGH;
         default:
             FW_ASSERT(false, static_cast<FwAssertArgType>(frequency));
-            return 0x0;
+            return SPEED_STANDARD_FAST;
     }
 }
 
@@ -80,13 +109,13 @@ static U8 calculateBaud(I2cDriver::Frequency frequency) {
     const U32 f_scl = static_cast<U32>(frequency);
 
     // BAUD = fGCLK / (2*fSCL) - 5
-    const U32 half = f_gclk / (2 * f_scl);
+    const U32 half = f_gclk / (SCL_HALF_PERIODS * f_scl);
     // Guard against the subtraction underflowing for very slow GCLK / fast SCL
-    FW_ASSERT(half > 5, half);
-    const U32 baud = half - 5;
+    FW_ASSERT(half > BAUD_OVERHEAD_HALF, half);
+    const U32 baud = half - BAUD_OVERHEAD_HALF;
 
     // BAUD is an 8-bit field
-    FW_ASSERT(baud <= 255, baud);
+    FW_ASSERT(baud <= MAX_BAUD_REGISTER, baud);
     return static_cast<U8>(baud);
 }
 
@@ -99,11 +128,11 @@ static U8 calculateHsBaud(I2cDriver::Frequency frequency) {
     const U32 f_gclk = F_CPU;
     const U32 f_scl = static_cast<U32>(frequency);
 
-    const U32 half = f_gclk / (2 * f_scl);
-    FW_ASSERT(half > 1, half);
-    const U32 hsbaud = half - 1;
+    const U32 half = f_gclk / (SCL_HALF_PERIODS * f_scl);
+    FW_ASSERT(half > HSBAUD_OVERHEAD_HALF, half);
+    const U32 hsbaud = half - HSBAUD_OVERHEAD_HALF;
 
-    FW_ASSERT(hsbaud <= 255, hsbaud);
+    FW_ASSERT(hsbaud <= MAX_BAUD_REGISTER, hsbaud);
     return static_cast<U8>(hsbaud);
 }
 
@@ -219,16 +248,16 @@ void I2cHal::configure(SercomKind sercom,
     // Step 2: SDA hold time (CTRLA.SDAHOLD)
     switch (sda_hold) {
         case I2cDriver::SdaHold::DISABLED:
-            ctrla.bit.SDAHOLD = 0x0;
+            ctrla.bit.SDAHOLD = SDAHOLD_DISABLED;
             break;
         case I2cDriver::SdaHold::HOLD_75_NS:
-            ctrla.bit.SDAHOLD = 0x1;
+            ctrla.bit.SDAHOLD = SDAHOLD_75_NS;
             break;
         case I2cDriver::SdaHold::HOLD_450_NS:
-            ctrla.bit.SDAHOLD = 0x2;
+            ctrla.bit.SDAHOLD = SDAHOLD_450_NS;
             break;
         case I2cDriver::SdaHold::HOLD_600_NS:
-            ctrla.bit.SDAHOLD = 0x3;
+            ctrla.bit.SDAHOLD = SDAHOLD_600_NS;
             break;
         default:
             FW_ASSERT(false, static_cast<FwAssertArgType>(sda_hold));
@@ -249,16 +278,16 @@ void I2cHal::configure(SercomKind sercom,
     // Step 5a (Host mode): Inactive bus time-out (CTRLA.INACTOUT)
     switch (inactive_timeout) {
         case I2cDriver::InactiveTimeout::DISABLED:
-            ctrla.bit.INACTOUT = 0x0;
+            ctrla.bit.INACTOUT = INACTOUT_DISABLED;
             break;
         case I2cDriver::InactiveTimeout::TIMEOUT_55_US:
-            ctrla.bit.INACTOUT = 0x1;
+            ctrla.bit.INACTOUT = INACTOUT_55_US;
             break;
         case I2cDriver::InactiveTimeout::TIMEOUT_105_US:
-            ctrla.bit.INACTOUT = 0x2;
+            ctrla.bit.INACTOUT = INACTOUT_105_US;
             break;
         case I2cDriver::InactiveTimeout::TIMEOUT_205_US:
-            ctrla.bit.INACTOUT = 0x3;
+            ctrla.bit.INACTOUT = INACTOUT_205_US;
             break;
         default:
             FW_ASSERT(false, static_cast<FwAssertArgType>(inactive_timeout));
@@ -376,7 +405,7 @@ void I2cHal::configure(SercomKind sercom,
 
     // After enable the bus state is UNKNOWN (0b00). Force it to IDLE (0b01) so
     // the host is ready to start a transaction (§29.6.2.3).
-    sercom_hw->I2CM.STATUS.bit.BUSSTATE = 0x1;
+    sercom_hw->I2CM.STATUS.bit.BUSSTATE = BUSSTATE_IDLE;
     waitForI2cSync(sercom_hw, SERCOM_I2CM_SYNCBUSY_SYSOP);
 }
 
@@ -458,7 +487,7 @@ void I2cHal::recoverBusToIdle(SercomKind sercom) {
 
     // Force the bus state back to IDLE (0b01) so the host is ready to start a
     // new transaction (§29.6.2.3, same as the tail of configure()).
-    sercom_hw->I2CM.STATUS.bit.BUSSTATE = 0x1;
+    sercom_hw->I2CM.STATUS.bit.BUSSTATE = BUSSTATE_IDLE;
     waitForI2cSync(sercom_hw, SERCOM_I2CM_SYNCBUSY_SYSOP);
 }
 
@@ -524,7 +553,7 @@ void I2cHal::beginRead(SercomKind sercom, U32 addr, U8 byteCount) {
     addrReg.bit.HS = 0;     // We do not currently support high speed mode
     addrReg.bit.LENEN = 1;  // Enable length mode to generate DMA requests
     addrReg.bit.LEN = byteCount;
-    addrReg.bit.ADDR = (addr << 1) | 0x1;  // send a read request
+    addrReg.bit.ADDR = (addr << ADDRESS_SHIFT) | ADDRESS_READ_BIT;  // send a read request
 
     // Kick off the I2C job by writing the address
     sercom_hw->I2CM.ADDR.reg = addrReg.reg;
@@ -546,7 +575,7 @@ void I2cHal::beginWrite(SercomKind sercom, U32 addr, U8 byteCount, bool generate
         addrReg.bit.LENEN = 0;
     }
 
-    addrReg.bit.ADDR = (addr << 1);  // send a write request (R/W bit = 0)
+    addrReg.bit.ADDR = (addr << ADDRESS_SHIFT);  // send a write request (R/W bit = 0)
 
     // Send NACK if anyone tries to send data to us
     sercom_hw->I2CM.CTRLB.bit.ACKACT = 1;

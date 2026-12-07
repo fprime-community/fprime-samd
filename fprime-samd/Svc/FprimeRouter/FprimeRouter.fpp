@@ -17,6 +17,7 @@ module Samd21 {
                 status: U32 @< The status of the operation
             ) \
             severity warning high \
+            id 0 \
             format "Serializing com buffer failed with status {}" \
             throttle 5 every { seconds = 60 }
 
