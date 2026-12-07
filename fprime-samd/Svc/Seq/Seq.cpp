@@ -71,9 +71,9 @@ bool Seq::activeIn_handler(FwIndexType portNum, U32 context) {
         this->m_pendingTableIdx = SeqNames::NUM_CONSTANTS;
         this->m_offset = 0;
 
-        // Every sequence starts out aborting on failure; a CONTINUE set by a
-        // previous sequence must not leak into this one.
+        // Every sequence starts out aborting on failure
         this->m_errorBehavior = Seq_ErrorBehavior::ABORT;
+
         this->next();
 
         // Work was done, we may need to re-cycle
