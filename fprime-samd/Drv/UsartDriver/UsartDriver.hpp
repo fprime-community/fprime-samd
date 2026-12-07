@@ -120,9 +120,10 @@ class UsartDriver final : public UsartDriverComponentBase {
     // Handler implementations for typed input ports
     // ----------------------------------------------------------------------
 
-    //! Service the UART driver:
-    //! 1. Return Tx buffers that finished DMA transmission.
-    //! 2. Detect IDLE Rx. Pull the in-progress DMA Rx and send it downstream
+    //! Service the UART driver on the rate group tick:
+    //! 1. Count SERCOM RX hardware overflows.
+    //! 2. While RX is idle, read the in-progress DMA RX fill level for activeIn to drain.
+    //! 3. Write telemetry.
     void schedIn_handler(FwIndexType portNum, U32 context) override;
 
     //! Handler implementation for dmaReplyIn
@@ -150,9 +151,8 @@ class UsartDriver final : public UsartDriverComponentBase {
 
     //! Handler for input port activeIn
     //!
-    //! Returns true iff at least one signal was dequeued and processed this
-    //! tick (so the cycler should re-invoke us); false if idle (not configured
-    //! or the queue was empty).
+    //! Returns true iff any TX or RX work was done this tick (so the cycler
+    //! should re-invoke us); false if idle (not configured or nothing pending).
     bool activeIn_handler(FwIndexType portNum,  //!< The port number
                           U32 context           //!< The call order
                           ) override;
@@ -166,7 +166,7 @@ class UsartDriver final : public UsartDriverComponentBase {
     // Helper functions
     // ----------------------------------------------------------------------
 
-    //! An enum tracking the
+    //! Which RX buffer the DMA is filling
     enum class RxDmaBufferID : U8 {
         A,
         B,
@@ -181,6 +181,15 @@ class UsartDriver final : public UsartDriverComponentBase {
 
     //! Send a buffer to the RX DMA channel
     void dmaQueueRxSend(const ThinBuffer& buffer);
+
+    //! Forward the bytes of the active RX buffer between m_active_processed and
+    //! `filled` downstream, then advance m_active_processed to `filled`.
+    //! \return true if any bytes were forwarded
+    bool forwardRx(U16 filled);
+
+    //! Retire `count` completed RX buffers: flip the active buffer once per buffer
+    //! and restart at offset 0
+    void advanceRx(U32 count);
 
     // ----------------------------------------------------------------------
     // Member variables
@@ -207,43 +216,47 @@ class UsartDriver final : public UsartDriverComponentBase {
     //! Tracks whether start() has been called (RX DMA armed) or not
     bool m_started;
 
+    //! Bytes of the active RX buffer already forwarded downstream
     U16 m_active_processed;
 
-    //! m_rxOverflows: SERCOM STATUS.BUFOVF events (silent hardware RX drops).
+    // The DMA ISRs only increment completion counters; activeIn (main context)
+    // compares them with its own consumed counts. Unlike a queue of signals this
+    // cannot overflow however far the main loop falls behind, and the RX lag tells
+    // how many buffers the DMA completed since the driver last caught up. The
+    // counters wrap; only their unsigned difference is used.
+
+    //! TX DMA transfers completed (ISR context)
+    volatile U32 m_tx_done_count;
+
+    //! TX buffers returned to the sender (main context)
+    U32 m_tx_returned_count;
+
+    //! RX buffers filled by the DMA (ISR context)
+    volatile U32 m_rx_done_count;
+
+    //! RX buffers retired by activeIn (main context)
+    U32 m_rx_consumed_count;
+
+    //! m_rx_done_count seen by the previous schedIn tick (high-RX watchdog)
+    U32 m_last_sched_rx_done;
+
+    //! A schedIn partial read is waiting for activeIn
+    bool m_partial_pending;
+
+    //! m_rx_done_count at the partial read: the read is only valid for that buffer
+    U32 m_partial_rx_done;
+
+    //! Fill level (bytes) of the active RX buffer at the partial read
+    U16 m_partial_filled;
+
+    //! SERCOM STATUS.BUFOVF events (silent hardware RX drops)
     U32 m_rxOverflows;
 
-    //! m_schedSkips: partial-read passes skipped by the high-RX watchdog.
-    U32 m_schedSkips;
-
-    //! High-RX watchdog. dmaReplyRxIsr bumps m_rx_activity on every RX
-    //! completion (ISR context); schedIn compares it against the value seen on
-    //! the previous tick. If it advanced, RX is actively moving full buffers, so
-    //! schedIn skips the partial read -- which would suspend the RX DMA channel
-    //! (see DmaChannel::readWriteback) and risk a BUFOVF drop. Full buffers are
-    //! delivered losslessly via RX_BUFFER_DONE, so skipping loses nothing; the
-    //! partial read only matters during genuine idle to extract a sub-buffer tail.
-    volatile U32 m_rx_activity;
-    U32 m_last_sched_activity;
+    //! RX buffers dropped because the DMA lapped them before activeIn drained them
+    U32 m_rxOverruns;
 
     U32 m_rxBytes;
     U32 m_txBytes;
-
-    //! Signals sent to the internal queue for processing during schedIn
-    enum class SignalKind : U8 {
-        TX_BUFFER_OK,       //!< A buffer has been TXed over the DMA successfully
-        RX_BUFFER_PARTIAL,  //!< An RX buffer has been partially filled and is ready for processing
-        RX_BUFFER_DONE,     //!< An RX buffer has been filled and is ready for processing
-    };
-
-    struct Signal {
-        SignalKind kind;
-        U16 rx_bytes;
-
-        Signal() : kind(SignalKind::TX_BUFFER_OK), rx_bytes(0) {}
-        explicit Signal(SignalKind kind_, U16 rx_bytes_) : kind(kind_), rx_bytes(rx_bytes_) {}
-    };
-
-    Fw::FifoQueue<Signal, UsartDriverConfig::USART_QUEUE_DEPTH> m_queue;
 };
 
 }  // namespace Samd21

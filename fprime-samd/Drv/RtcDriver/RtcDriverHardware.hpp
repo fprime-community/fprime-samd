@@ -25,10 +25,12 @@ struct RtcHal {
     //! \param clock_source Clock source selection
     static void configureGclk(RtcDriver::ClockSource clock_source);
 
-    //! Configure RTC peripheral in MODE0 (32-bit counter)
-    //! \param clock_rate_hz Input clock rate
-    //! \param rate Tick rate for compare interrupt
-    static void configureRtc(U32 clock_rate_hz, RtcDriver::TickRate rate);
+    //! Software-reset the RTC and configure it in MODE0 (32-bit counter, clear on match)
+    //!
+    //! The reset clears any interrupt flag left over from before a non-POR reset.
+    //! \param compare COMP0 value. With clear-on-match the counter runs 0..compare,
+    //!        so the tick period is (compare + 1) RTC counts.
+    static void configureRtc(U32 compare);
 
     //! Enable RTC peripheral and interrupts
     static void enableRtc();
@@ -39,6 +41,10 @@ struct RtcHal {
 
     //! Clear RTC interrupt flag
     static void clearRtcInterrupt();
+
+    //! Check whether a compare match is pending that the ISR has not yet serviced
+    //! \return true if INTFLAG.CMP0 is set
+    static bool isTickPending();
 };
 
 //! Global state tracking (shared between ISR and driver)
@@ -69,10 +75,21 @@ struct RtcState {
 //! \return Reference to global RTC state
 RtcState& getRtcState();
 
+//! Account for one RTC tick: overrun detection and tick counting.
+//! Called from the RTC ISR (and from the UT stub to simulate it).
+void serviceTick(RtcState& state);
+
 //! Test helper functions (only available in stub implementation)
 #ifndef __SAMD21__
-//! Simulate an RTC interrupt
+//! Simulate an RTC interrupt (runs the real serviceTick())
 void simulateRtcInterrupt();
+
+//! Simulate a compare match that lands while timeNow() is reading the counter:
+//! the next isTickPending() returns true and the counter then reads counter_after_tick
+void setTickPending(U32 counter_after_tick);
+
+//! COMP0 value passed to the last configureRtc() call
+U32 getRtcCompare();
 
 //! Reset RTC state for clean test runs
 void resetRtcState();

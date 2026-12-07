@@ -392,11 +392,11 @@ void UsartDriverTester::testSchedInNoData() {
     this->setRxRemainingBytes(USART_RX_BUFFER_SIZE);
     this->invoke_to_schedIn(0, 0);
 
-    // schedIn only reads the DMA writeback; without new data no signal enqueues
+    // schedIn only reads the DMA writeback; without new data nothing is recorded
     ASSERT_from_dmaRxRead_SIZE(1);
 
-    // No downstream data, no partial event; the queue is empty so activeIn
-    // does no work and returns false.
+    // No downstream data and nothing pending, so activeIn does no work and
+    // returns false.
     EXPECT_FALSE(this->invoke_to_activeIn(0, 0));
     ASSERT_from_recv_SIZE(0);
 }
@@ -413,7 +413,7 @@ void UsartDriverTester::testSchedInPartial() {
     const U16 received = 10;
     this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - received);
     this->invoke_to_schedIn(0, 0);
-    // schedIn queued a partial-RX signal, so activeIn processes it and returns true
+    // schedIn recorded a partial read, so activeIn forwards it and returns true
     EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
 
     // The 10 fresh bytes are forwarded downstream from buffer A offset 0
@@ -441,6 +441,227 @@ void UsartDriverTester::testSchedInRxOverflow() {
     ASSERT_TLM_rxOverflows(0, 1U);
 }
 
+void UsartDriverTester::testSchedInSkipsWhileRxBusy() {
+    REQUIREMENT(
+        "SAMD21-UART-004: The UsartDriver shall poll the in-progress RX transfer on rate group ticks while RX "
+        "is idle (a tick after a full-buffer completion skips the read)");
+    this->resetTest();
+    this->configureStandard();
+    this->clearHistory();
+
+    // A buffer completed since the last tick: RX is streaming, so the partial read
+    // (which suspends the RX DMA channel) is skipped
+    this->injectDmaReply(UsartDriver_DmaChannel::RX, Samd21::Dma::Status::OK, 0);
+    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 7);
+    this->invoke_to_schedIn(0, 0);
+    ASSERT_from_dmaRxRead_SIZE(0);
+
+    // The full buffer is still delivered by its completion
+    EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
+    ASSERT_from_recv_SIZE(1);
+    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), USART_RX_BUFFER_SIZE);
+
+    // No completion since the previous tick: RX is idle again and the tail is read
+    this->invoke_to_schedIn(0, 0);
+    ASSERT_from_dmaRxRead_SIZE(1);
+    EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
+    ASSERT_from_recv_SIZE(2);
+    ASSERT_EQ(this->recvBufferAddr(1), this->rxBufferAddr(1));
+    ASSERT_EQ(this->fromPortHistory_recv->at(1).buffer.getSize(), 7U);
+}
+
+void UsartDriverTester::testRxPartialThenDone() {
+    REQUIREMENT(
+        "SAMD21-UART-003: The UsartDriver shall implement double-buffering for continuous RX (a partial read "
+        "and the completion of the same buffer forward each byte exactly once)");
+    this->resetTest();
+    this->configureStandard();
+    this->clearHistory();
+
+    // Partial read of buffer A, then A completes before activeIn runs
+    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 20);
+    this->invoke_to_schedIn(0, 0);
+    this->injectDmaReply(UsartDriver_DmaChannel::RX, Samd21::Dma::Status::OK, 0);
+
+    EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
+
+    // The partial goes first, then the rest of A; together exactly one buffer
+    ASSERT_from_recv_SIZE(2);
+    ASSERT_EQ(this->recvBufferAddr(0), this->rxBufferAddr(0));
+    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), 20U);
+    ASSERT_EQ(this->recvBufferAddr(1), this->rxBufferAddr(0) + 20);
+    ASSERT_EQ(this->fromPortHistory_recv->at(1).buffer.getSize(), USART_RX_BUFFER_SIZE - 20);
+}
+
+void UsartDriverTester::testRxPartialRacesDone() {
+    REQUIREMENT(
+        "SAMD21-UART-003: The UsartDriver shall implement double-buffering for continuous RX (a partial read "
+        "that sees the next buffer is not applied to the completed one)");
+    this->resetTest();
+    this->configureStandard();
+    this->clearHistory();
+
+    // Drain 100 bytes of A
+    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 100);
+    this->invoke_to_schedIn(0, 0);
+    EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
+    this->clearHistory();
+
+    // A completed in hardware, but the completion interrupt is still pending when
+    // schedIn reads the fill level: the read reports B's level (5) while the
+    // completion count still names A. Nothing new for A, so nothing is recorded.
+    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 5);
+    this->invoke_to_schedIn(0, 0);
+    EXPECT_FALSE(this->invoke_to_activeIn(0, 0));
+    ASSERT_from_recv_SIZE(0);
+
+    // The completion then arrives: the remainder of A is forwarded once
+    this->injectDmaReply(UsartDriver_DmaChannel::RX, Samd21::Dma::Status::OK, 0);
+    EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
+    ASSERT_from_recv_SIZE(1);
+    ASSERT_EQ(this->recvBufferAddr(0), this->rxBufferAddr(0) + 100);
+    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), USART_RX_BUFFER_SIZE - 100);
+}
+
+void UsartDriverTester::testRxPartialAfterDone() {
+    REQUIREMENT(
+        "SAMD21-UART-003: The UsartDriver shall implement double-buffering for continuous RX (a partial read "
+        "taken after a completion applies to the next buffer)");
+    this->resetTest();
+    this->configureStandard();
+    this->clearHistory();
+
+    // Drain all of A by partial reads, so its completion has nothing left to forward
+    this->setRxRemainingBytes(0);
+    this->invoke_to_schedIn(0, 0);
+    EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
+    ASSERT_from_recv_SIZE(1);
+    this->clearHistory();
+
+    // A completes, a tick is skipped as RX busy, then B's partial is read before
+    // activeIn retires A: the partial carries B's completion count
+    this->injectDmaReply(UsartDriver_DmaChannel::RX, Samd21::Dma::Status::OK, 0);
+    this->invoke_to_schedIn(0, 0);
+    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 6);
+    this->invoke_to_schedIn(0, 0);
+
+    EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
+
+    // A had no remainder, so only B's 6 bytes are forwarded, from the start of B
+    ASSERT_from_recv_SIZE(1);
+    ASSERT_EQ(this->recvBufferAddr(0), this->rxBufferAddr(1));
+    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), 6U);
+}
+
+void UsartDriverTester::testRxBurstCompletions() {
+    REQUIREMENT(
+        "SAMD21-UART-007: The UsartDriver shall continue operating when RX data arrives faster than it is "
+        "drained, discarding unread data and counting it in telemetry");
+    this->resetTest();
+    this->configureStandard();
+    this->clearHistory();
+
+    // Many more completions than any queue depth arrive before activeIn runs.
+    // The ISR only counts, so this must not assert.
+    const U32 completions = 100;
+    for (U32 i = 0; i < completions; i++) {
+        this->injectDmaReply(UsartDriver_DmaChannel::RX, Samd21::Dma::Status::OK, 0);
+    }
+
+    EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
+
+    // Only the last completed buffer is intact; the rest were overwritten by the DMA.
+    // Buffer number 99 lives in m_rx[1].
+    ASSERT_from_recv_SIZE(1);
+    ASSERT_EQ(this->recvBufferAddr(0), this->rxBufferAddr(1));
+    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), USART_RX_BUFFER_SIZE);
+
+    // Nothing left to do
+    EXPECT_FALSE(this->invoke_to_activeIn(0, 0));
+
+    // The dropped buffers are reported
+    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE);
+    this->invoke_to_schedIn(0, 0);
+    ASSERT_TLM_rxOverruns_SIZE(1);
+    ASSERT_TLM_rxOverruns(0, completions - 1);
+
+    // Reception carries on in the right buffer: number 100 lives in m_rx[0]
+    this->clearHistory();
+    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 3);
+    this->invoke_to_schedIn(0, 0);
+    EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
+    ASSERT_from_recv_SIZE(1);
+    ASSERT_EQ(this->recvBufferAddr(0), this->rxBufferAddr(0));
+    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), 3U);
+}
+
+void UsartDriverTester::testRxOverrunOneLap() {
+    REQUIREMENT(
+        "SAMD21-UART-007: The UsartDriver shall continue operating when RX data arrives faster than it is "
+        "drained, discarding unread data and counting it in telemetry");
+    this->resetTest();
+    this->configureStandard();
+    this->clearHistory();
+
+    // A partial of A was read, then A and B both complete before activeIn runs:
+    // the DMA is back in A, so A (and the stale partial of it) are lost; B is intact.
+    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 10);
+    this->invoke_to_schedIn(0, 0);
+    this->injectDmaReply(UsartDriver_DmaChannel::RX, Samd21::Dma::Status::OK, 0);
+    this->injectDmaReply(UsartDriver_DmaChannel::RX, Samd21::Dma::Status::OK, 0);
+
+    EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
+    ASSERT_from_recv_SIZE(1);
+    ASSERT_EQ(this->recvBufferAddr(0), this->rxBufferAddr(1));
+    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), USART_RX_BUFFER_SIZE);
+}
+
+void UsartDriverTester::testTxBurstCompletions() {
+    REQUIREMENT(
+        "SAMD21-UART-005: The UsartDriver shall queue TX requests with asynchronous completion (every queued "
+        "buffer is returned in order)");
+    this->resetTest();
+    this->configureStandard();
+    this->clearHistory();
+
+    // Fill the TX queue and complete every transfer before activeIn runs
+    for (U32 i = 0; i < UsartDriverConfig::USART_TX_BUFFER_N; i++) {
+        Fw::Buffer buffer(this->m_tx_data + i, 1);
+        this->sendBuffer(buffer);
+    }
+    for (U32 i = 0; i < UsartDriverConfig::USART_TX_BUFFER_N; i++) {
+        this->injectDmaReply(UsartDriver_DmaChannel::TX, Samd21::Dma::Status::OK, 0);
+    }
+
+    EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
+    ASSERT_from_sendReturnOut_SIZE(UsartDriverConfig::USART_TX_BUFFER_N);
+    for (U32 i = 0; i < UsartDriverConfig::USART_TX_BUFFER_N; i++) {
+        ASSERT_EQ(this->fromPortHistory_sendReturnOut->at(i).buffer.getData(), this->m_tx_data + i);
+        ASSERT_EQ(this->fromPortHistory_sendReturnOut->at(i).status, Drv::ByteStreamStatus::OP_OK);
+    }
+
+    // A completion with no matching send is a programming error
+    this->injectDmaReply(UsartDriver_DmaChannel::TX, Samd21::Dma::Status::OK, 0);
+    ASSERT_DEATH_IF_SUPPORTED(this->invoke_to_activeIn(0, 0), "Assert:");
+}
+
+void UsartDriverTester::testNullBuffers() {
+    REQUIREMENT(
+        "SAMD21-UART-005: The UsartDriver shall queue TX requests with asynchronous completion (a null buffer "
+        "is rejected)");
+    this->resetTest();
+    this->configureStandard();
+    this->clearHistory();
+
+    Fw::Buffer nullBuffer(nullptr, 4);
+    ASSERT_DEATH_IF_SUPPORTED(this->invoke_to_send(0, nullBuffer), "Assert:");
+    ASSERT_DEATH_IF_SUPPORTED(this->invoke_to_sendSync(0, nullBuffer), "Assert:");
+
+    // An empty sync send is allowed
+    Fw::Buffer empty(nullptr, 0);
+    ASSERT_EQ(this->invoke_to_sendSync(0, empty), Drv::ByteStreamStatus::OP_OK);
+}
+
 void UsartDriverTester::testRxMultiplePartials() {
     REQUIREMENT(
         "SAMD21-UART-004: The UsartDriver shall poll the in-progress RX transfer on each rate group tick "
@@ -452,7 +673,7 @@ void UsartDriverTester::testRxMultiplePartials() {
     // First tick: 10 bytes
     this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 10);
     this->invoke_to_schedIn(0, 0);
-    // A partial-RX signal was queued, so activeIn processes it and returns true
+    // A partial read was recorded, so activeIn forwards it and returns true
     EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
 
     // Second tick: total 25 bytes => 15 new bytes at offset 10
@@ -475,7 +696,7 @@ void UsartDriverTester::testRxBufferDone() {
 
     // RX DMA reports the buffer completely filled (0 remaining)
     this->injectDmaReply(UsartDriver_DmaChannel::RX, Samd21::Dma::Status::OK, 0);
-    // A DONE signal was queued by the ISR, so activeIn processes it and returns true
+    // The ISR counted a completed buffer, so activeIn drains it and returns true
     EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
 
     // Entire buffer A is forwarded downstream
@@ -494,14 +715,14 @@ void UsartDriverTester::testRxBufferFlip() {
 
     // Complete buffer A -> active flips to B
     this->injectDmaReply(UsartDriver_DmaChannel::RX, Samd21::Dma::Status::OK, 0);
-    // A DONE signal was queued by the ISR, so activeIn processes it and returns true
+    // The ISR counted a completed buffer, so activeIn drains it and returns true
     EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
 
     // A partial on buffer B should now index into m_rx[1]
     this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 4);
-    this->invoke_to_schedIn(0, 0);  // service the schedIn twice to trigger the IDLE watchdog
-    this->invoke_to_schedIn(0, 0);
-    // The second schedIn tick queued a partial-RX signal, so activeIn returns true
+    this->invoke_to_schedIn(0, 0);  // first tick sees the completion: RX busy, skip the read
+    this->invoke_to_schedIn(0, 0);  // RX idle since the last tick: read the partial
+    // The second schedIn tick recorded a partial read, so activeIn returns true
     EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
 
     ASSERT_from_recv_SIZE(2);
@@ -511,7 +732,7 @@ void UsartDriverTester::testRxBufferFlip() {
     // Complete buffer B -> active flips back to A
     this->clearHistory();
     this->injectDmaReply(UsartDriver_DmaChannel::RX, Samd21::Dma::Status::OK, 0);
-    // A DONE signal was queued by the ISR, so activeIn processes it and returns true
+    // The ISR counted a completed buffer, so activeIn drains it and returns true
     EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
 
     // Remainder of B after the 4 already-processed bytes is forwarded

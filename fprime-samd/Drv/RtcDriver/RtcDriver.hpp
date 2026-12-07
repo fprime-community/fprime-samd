@@ -55,18 +55,19 @@ class RtcDriver final : public RtcDriverComponentBase {
     //! Enable the RTC interrupt and peripheral
     void enable();
 
-    //! Handler for input port activeIn
-    //! Returns true if the wakeup interrupt was pending and cycle work was done this tick
-    bool activeIn_handler(FwIndexType portNum,  //!< The port number
-                          U32 context           //!< The call order
-                          ) override;
-
     //! Construct RtcDriver object
     RtcDriver(const char* const compName  //!< The component name
     );
 
     //! Destroy RtcDriver object
     ~RtcDriver();
+
+  private:
+    //! Handler for input port activeIn
+    //! Returns true if the wakeup interrupt was pending and cycle work was done this tick
+    bool activeIn_handler(FwIndexType portNum,  //!< The port number
+                          U32 context           //!< The call order
+                          ) override;
 };
 
 }  // namespace Samd21

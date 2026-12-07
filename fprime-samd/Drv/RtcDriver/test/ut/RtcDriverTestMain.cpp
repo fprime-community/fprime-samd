@@ -79,6 +79,16 @@ TEST(Nominal, testTimeNowUnconfigured) {
     tester.testTimeNowUnconfigured();
 }
 
+TEST(Nominal, testTickPeriod) {
+    Samd21::RtcDriverTester tester;
+    tester.testTickPeriod();
+}
+
+TEST(OffNominal, testTimeNowAcrossTick) {
+    Samd21::RtcDriverTester tester;
+    tester.testTimeNowAcrossTick();
+}
+
 TEST(Nominal, testTimeNowFunction) {
     // COMMENT("Test timeNow() function with various RTC states");
     Samd21::RtcDriverTester tester;

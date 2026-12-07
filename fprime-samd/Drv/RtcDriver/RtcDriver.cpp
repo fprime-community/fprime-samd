@@ -10,10 +10,14 @@
 #include "config/FwAssertArgTypeAliasAc.h"
 #include "fprime-samd/Drv/RtcDriver/RawTime.hpp"
 #include "fprime-samd/Drv/RtcDriver/RtcDriverHardware.hpp"
+#include "fprime-samd/Drv/Types/CriticalSection.hpp"
 #include "samd-config/RtcDriverConfig.hpp"
 
 namespace Os {
 namespace Samd21 {
+
+//! Microseconds in one second
+static constexpr U32 USEC_PER_SEC = 1000000;
 
 Os::Samd21::Samd21RawTimeHandle timeNow() {
     Os::Samd21::Samd21RawTimeHandle time;
@@ -21,11 +25,31 @@ Os::Samd21::Samd21RawTimeHandle timeNow() {
     ::Samd21::RtcHardware::RtcState& state = ::Samd21::RtcHardware::getRtcState();
 
     if (state.configured) {
-        U32 seconds_offset = state.n_ticks / static_cast<U32>(state.rate_hz);
-        U32 subsecond_ticks = state.n_ticks % static_cast<U32>(state.rate_hz);
+        // The tick count (advanced by the ISR) and the hardware counter (cleared on the
+        // same compare match) must come from the same tick. Hold off the ISR across both
+        // reads; a match that lands meanwhile leaves INTFLAG.CMP0 pending, so count it
+        // here and re-read the counter, which has already been cleared for the new tick.
+        const U32 counts_per_tick = state.clock_rate_hz / static_cast<U32>(state.rate_hz);
+        U32 n_ticks;
+        U32 subtick_counter;
+        {
+            ::Samd21::CriticalSection cs;
+            n_ticks = state.n_ticks;
+            subtick_counter = ::Samd21::RtcHardware::RtcHal::readRtcCounter();
+            if (::Samd21::RtcHardware::RtcHal::isTickPending()) {
+                n_ticks++;
+                subtick_counter = ::Samd21::RtcHardware::RtcHal::readRtcCounter();
+                // COUNT is read through a synchronizer a few RTC cycles behind the counter,
+                // so just after the match it can still show the pre-clear value. The new
+                // tick is only microseconds old, so a reading in the upper half is stale.
+                if (subtick_counter >= (counts_per_tick / 2)) {
+                    subtick_counter = 0;
+                }
+            }
+        }
 
-        constexpr U32 USEC_PER_SEC = 1000000;
-        U32 subtick_counter = ::Samd21::RtcHardware::RtcHal::readRtcCounter();
+        U32 seconds_offset = n_ticks / static_cast<U32>(state.rate_hz);
+        U32 subsecond_ticks = n_ticks % static_cast<U32>(state.rate_hz);
 
         // Use 64-bit arithmetic to avoid overflow, then cast result back to U32
         // Maximum intermediate value: 32768 * 1000000 = 32,768,000,000 (fits in U64)
@@ -56,7 +80,7 @@ Fw::TimeInterval timeInterval(const Samd21RawTimeHandle& a, const Samd21RawTimeH
     const Samd21RawTimeHandle& older = a_is_newer ? b : a;
 
     if (newer.m_micros < older.m_micros) {
-        return Fw::TimeInterval(newer.m_seconds - older.m_seconds - 1, 1000000 + newer.m_micros - older.m_micros);
+        return Fw::TimeInterval(newer.m_seconds - older.m_seconds - 1, USEC_PER_SEC + newer.m_micros - older.m_micros);
     }
     return Fw::TimeInterval(newer.m_seconds - older.m_seconds, newer.m_micros - older.m_micros);
 }
@@ -111,8 +135,12 @@ void RtcDriver ::configure(ClockSource clk_source, TickRate rate) {
     // Configure GCLK and get the clock rate
     RtcHardware::RtcHal::configureGclk(clk_source);
 
-    // Configure RTC peripheral
-    RtcHardware::RtcHal::configureRtc(state.clock_rate_hz, rate);
+    // Configure RTC peripheral. The clock must divide into at least two counts per tick.
+    const U32 counts_per_tick = state.clock_rate_hz / static_cast<U32>(rate);
+    FW_ASSERT(counts_per_tick > 1, static_cast<FwAssertArgType>(state.clock_rate_hz),
+              static_cast<FwAssertArgType>(rate));
+    // With clear-on-match the counter runs 0..COMP0, so a tick is COMP0 + 1 counts
+    RtcHardware::RtcHal::configureRtc(counts_per_tick - 1);
 
     // Initialize state
     state.n_ticks = 0;
@@ -154,5 +182,21 @@ bool RtcDriver ::activeIn_handler(FwIndexType portNum, U32 context) {
 }
 
 RtcDriver ::~RtcDriver() {}
+
+namespace RtcHardware {
+
+void serviceTick(RtcState& state) {
+    if (!state.deadline_reached) {
+        // We did not set this deadline reached before the next RTC cycle
+        // We should indicate slip in the cycle
+        state.deadline_exceeded++;
+    }
+
+    state.deadline_reached = false;
+    state.wakeup_interrupt = true;
+    state.n_ticks++;
+}
+
+}  // namespace RtcHardware
 
 }  // namespace Samd21

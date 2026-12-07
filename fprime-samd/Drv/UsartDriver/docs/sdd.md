@@ -4,7 +4,7 @@
 
 The `Samd21::UsartDriver` component provides a hardware driver for the SAMD21 SERCOM peripheral configured in USART (Universal Synchronous and Asynchronous Receiver Transmitter) mode. This passive component uses a custom `AsyncNonQueuedByteStreamDriver` interface inspired by F´'s `Drv.ByteStreamDriver` pattern but adapted for baremetal deployments with DMA-accelerated transmission and reception.
 
-The driver uses a dual-buffer circular receive strategy with DMA channels for both TX and RX operations. Transmission is queue-based with asynchronous completion callbacks. On receive, both RX buffers are queued into the DMA circular chain during `start()` and remain there for the lifetime of the driver — they are never popped off the chain. Instead, the driver extracts data in-place from the buffer the DMA is actively filling, tracking a per-buffer offset so that both full buffers (DMA completion) and partial buffers (in-progress receive) can be drained downstream without disturbing the DMA. The component is cycled via the `activeIn` port (typically connected to a `Svc::PassiveCycler` component) to process DMA completion signals and the `schedIn` port (typically connected to a rate group) to poll the in-progress RX transfer for newly received bytes on every tick.
+The driver uses a dual-buffer circular receive strategy with DMA channels for both TX and RX operations. Transmission is queue-based with asynchronous completion callbacks. On receive, both RX buffers are queued into the DMA circular chain during `start()` and remain there for the lifetime of the driver — they are never popped off the chain. Instead, the driver extracts data in-place from the buffer the DMA is actively filling, tracking a per-buffer offset so that both full buffers (DMA completion) and partial buffers (in-progress receive) can be drained downstream without disturbing the DMA. The component is cycled via the `activeIn` port (typically connected to a `Svc::PassiveCycler` component) to deliver DMA completions and the `schedIn` port (typically connected to a rate group) to poll the in-progress RX transfer for newly received bytes while RX is idle.
 
 **Design Note:** This driver does NOT implement the standard F´ `Drv.ByteStreamDriver` interface. The custom `AsyncNonQueuedByteStreamDriver` interface is required because the standard interface assumes either an active component with a queue or a purely synchronous passive component. This driver needs neither — it's passive (no thread) but handles asynchronous DMA completions via ISR-to-main-loop signaling. The topology must use baremetal-aware components (e.g., `Samd21.Framer`) that understand this custom interface rather than standard F´ components expecting `Drv.ByteStreamDriver`.
 
@@ -15,9 +15,12 @@ The driver uses a dual-buffer circular receive strategy with DMA channels for bo
 | SAMD21-UART-001 | The UsartDriver shall configure SERCOM peripherals for USART operation with configurable baud rates (9600-921600), data formats (5-9 bits), parity (none/even/odd), stop bits (1 or 2), bit ordering (MSB/LSB-first), communication modes (async/sync), and clock sources (internal/external) | Unit Test, Hardware Test |
 | SAMD21-UART-002 | The UsartDriver shall use DMA for both transmission and reception                                                                                                                                                                                                                             | Unit Test, Hardware Test |
 | SAMD21-UART-003 | The UsartDriver shall implement double-buffering for continuous RX                                                                                                                                                                                                                            | Unit Test, Hardware Test |
-| SAMD21-UART-004 | The UsartDriver shall poll the in-progress RX transfer on each rate group tick to extract partial RX frames                                                                                                                                                                                   | Unit Test, Hardware Test |
+| SAMD21-UART-004 | The UsartDriver shall poll the in-progress RX transfer on rate group ticks while RX is idle to extract partial RX frames                                                                                                                                                                      | Unit Test, Hardware Test |
 | SAMD21-UART-005 | The UsartDriver shall queue TX requests with asynchronous completion                                                                                                                                                                                                                          | Unit Test, Hardware Test |
 | SAMD21-UART-006 | The UsartDriver shall provide synchronous blocking transmission for early boot diagnostics                                                                                                                                                                                                    | Unit Test, Hardware Test |
+| SAMD21-UART-007 | The UsartDriver shall continue operating when RX data arrives faster than it is drained, discarding unread data and counting it in telemetry                                                                                                                                                  | Unit Test                |
+| SAMD21-UART-008 | The UsartDriver shall use only static memory: two RX buffers of `USART_RX_BUFFER_SIZE` bytes and a TX queue of `USART_TX_BUFFER_N` entries per instance, with no heap allocation                                                                                                              | Inspection               |
+| SAMD21-UART-009 | The UsartDriver shall sustain continuous RX and TX at 115200 baud through the F´ uplink/downlink path without data loss                                                                                                                                                                        | Hardware Test            |
 
 ## 3. Design
 
@@ -36,37 +39,39 @@ The driver uses a dual-buffer circular receive strategy with DMA channels for bo
 | `sync input` | `recvReturnIn`   | `Fw.BufferSend`        | Return ownership of a received buffer view (no-op; buffers stay in the DMA chain)                         |
 | `sync input` | `dmaReplyIn[2]`  | `Dma.TransactionReply` | DMA completion signals from DMAC (called in ISR context)                                                  |
 | `sync input` | `schedIn`        | `Svc.Sched`            | **RECOMMENDED:** Rate group handler that polls the in-progress RX transfer (should connect to rate group) |
-| `sync input` | `activeIn`       | `Svc.Sched`            | **REQUIRED:** Signal queue processor (must connect to PassiveCycler)                                      |
+| `sync input` | `activeIn`       | `Svc.ActiveSched`      | **REQUIRED:** Delivers DMA completions (must connect to PassiveCycler); returns true when work was done   |
 | `output`     | `ready`          | `Drv.ByteStreamReady`  | Signals driver is ready to send/receive data                                                              |
 | `output`     | `recv`           | `Drv.ByteStreamData`   | Outputs received data to downstream consumers                                                             |
 | `output`     | `sendReturnOut`  | `Drv.ByteStreamData`   | Returns ownership of sent buffer with completion status                                                   |
 | `output`     | `dmaQueueOut[2]` | `Dma.Transaction`      | Sends DMA transaction requests to DMAC driver                                                             |
 | `output`     | `dmaRxCircular`  | `Fw.Signal`            | Configures RX DMA channel for circular mode                                                               |
 | `output`     | `dmaRxRead`      | `Dma.ReadWriteback`    | Reads the active RX transfer's remaining byte count in place (no descriptor pop)                          |
+| `time get`   | `timeCaller`     | `Fw.Time`              | Timestamp source for telemetry                                                                            |
+| `telemetry`  | `tlmOut`         | `Fw.Tlm`               | Telemetry output                                                                                          |
 
 #### 3.2.1 activeIn and schedIn Port Pattern
 
 The driver uses two cyclic inputs — `activeIn` is required for the driver to function; `schedIn` is recommended for partial RX frame extraction:
 
 **activeIn (PassiveCycler) — required:**
-- Processes the internal signal queue populated by DMA ISR handlers
-- Dequeues TX/RX completion signals and invokes output ports
-- Returns buffers to senders/consumers with status
+- Compares the completion counts kept by the DMA ISRs against what it has already delivered
+- Returns completed TX buffers to the sender and forwards received RX bytes downstream
 - Must be driven by `Svc::PassiveCycler` from the main loop
 - Without this connection, all TX/RX operations will hang
 
 **schedIn (Rate Group) — recommended:**
-- Polls the in-progress RX transfer on every tick via `dmaRxRead_out()`
-- Enqueues a `RX_BUFFER_PARTIAL` signal whenever new bytes have arrived since the last extraction
+- Checks the SERCOM RX overflow flag (`STATUS.BUFOVF`) and counts it
+- While RX is idle, reads the fill level of the in-progress RX transfer via `dmaRxRead_out()` for `activeIn` to drain (see §3.6)
+- Writes the telemetry channels
 - The rate group frequency directly sets the partial-frame extraction latency and granularity
 - Typically connected to a 1Hz-8Hz rate group
 - Without this connection, driver can only receive full buffers
 
-This pattern separates interrupt handling (minimal ISR that sets a flag) from signal processing (full F´ port invocations), keeping ISR latency low while maintaining clean component boundaries.
+This pattern separates interrupt handling (an ISR that only increments a counter) from delivery (full F´ port invocations), keeping ISR latency low while maintaining clean component boundaries.
 
 #### 3.2.2 Why Sync Ports?
 
-The `send` and `recvReturnIn` ports are `sync` (not `guarded`) because this is a baremetal deployment with no RTOS — there are no concurrent threads, only ISR context and main context. All port invocations happen in the main context (via `activeIn_handler` or external callers). The internal signal queue already provides ISR-to-main-context decoupling. Mutex protection (`guarded`) would add unnecessary overhead with no concurrency benefit.
+The `send` and `recvReturnIn` ports are `sync` (not `guarded`) because this is a baremetal deployment with no RTOS — there are no concurrent threads, only ISR context and main context. All port invocations happen in the main context (via `activeIn_handler` or external callers). The ISR completion counters already provide ISR-to-main-context decoupling. Mutex protection (`guarded`) would add unnecessary overhead with no concurrency benefit.
 
 ### 3.3 Hardware Configuration
 
@@ -162,8 +167,8 @@ The driver implements two transmission modes:
 - FIFO queue holds up to `USART_TX_BUFFER_N` pending TX buffers (default: 2)
 - When `send_handler()` is called, buffer is enqueued and DMA transaction is submitted
 - If queue is full, `SEND_RETRY` status is returned immediately
-- DMA completion triggers ISR which enqueues a signal for deferred processing
-- `activeIn_handler()` dequeues signals and calls `sendReturnOut_out()` with final status
+- Each DMA completion increments a TX completion count in the ISR
+- `activeIn_handler()` returns one buffer per completion, in submission order, via `sendReturnOut_out()` with `OP_OK`
 
 **Synchronous Transmission (Blocking):**
 - Invoked via `sendSync_handler()` for early boot diagnostics
@@ -179,46 +184,89 @@ The driver implements a double-buffered circular receive strategy with per-tick 
 **RX Double-Buffer Operation:**
 - Two equal-size buffers (A and B) statically allocated within the component
 - Both buffers queued to DMA in circular mode during `start()` and left in the chain permanently
-- `m_active_rx` tracks which buffer (A or B) the DMA is currently filling
-- `m_active_processed` tracks how many bytes of the active buffer have already been forwarded downstream
-- When the DMA fills a buffer completely (`RX_BUFFER_DONE`), the remainder of that buffer (from `m_active_processed` to the end) is forwarded downstream, then `m_active_rx` flips to the other buffer and `m_active_processed` resets to 0. The DMA has already advanced to the other buffer via the circular chain.
+- `m_active_rx` tracks which buffer (A or B) holds the oldest undelivered data
+- `m_active_processed` tracks how many bytes of that buffer have already been forwarded downstream
+- When the DMA fills a buffer completely, the remainder (from `m_active_processed` to the end) is forwarded downstream, then `m_active_rx` flips to the other buffer and `m_active_processed` resets to 0. The DMA has already advanced to the other buffer via the circular chain.
 
-**Data Extraction (In-Place):**
-- The count of newly available bytes is computed as `USART_RX_BUFFER_SIZE - btcnt - m_active_processed`, where `btcnt` is the DMA's remaining beat count
-- This count is computed at signal-generation time (in `schedIn_handler()` or the RX ISR) and carried in the signal's `rx_bytes` field, so `activeIn_handler()` uses it directly
-- A `Fw::Buffer` view is constructed pointing at `m_rx[active].data + m_active_processed` with length `rx_bytes`
-- The buffer view is forwarded downstream via `recv_out()` only if it is non-empty
+**Completion counting:** the RX DMA ISR only increments `m_rx_done_count`; `activeIn` counts the buffers it has retired in `m_rx_consumed_count`. Buffer number *N* is filled while `m_rx_done_count == N` and lives in buffer `N % 2`, so the difference (the lag) says exactly where the driver is relative to the DMA:
 
-**Per-Tick RX Polling:**
-- On each `schedIn_handler()` call (rate group tick), the DMA's remaining beat count is read via `dmaRxRead_out()` without modifying the descriptor
-- If new bytes have arrived since the last extraction (`USART_RX_BUFFER_SIZE - btcnt - m_active_processed > 0`), a `RX_BUFFER_PARTIAL` signal carrying that byte count is enqueued for processing in `activeIn_handler()`; if no new bytes have arrived, no signal is enqueued
-- On a partial event, the newly received bytes are extracted in place and forwarded, and `m_active_processed` is advanced by that amount so the same bytes are not sent twice; the active buffer and DMA state are left untouched
-- There is no watchdog counter — every tick polls the DMA directly, so extraction latency is bounded by a single rate group period
+| Lag | Meaning | `activeIn` action |
+| --- | ------- | ----------------- |
+| 0   | The DMA is filling the active buffer | Forward any partial read |
+| 1   | The active buffer is complete; the DMA is filling the other one | Forward the remainder, flip |
+| > 1 | The DMA has wrapped back into the active buffer and overwritten undelivered bytes | Drop the `lag - 1` lost buffers, count them in `rxOverruns`, then handle as lag 1 |
+
+A counter cannot overflow however far the main loop falls behind. This replaced an earlier signal queue whose overflow asserted when RX arrived faster than the cycler drained it.
+
+**Per-Tick RX Polling (partial reads):**
+- On a `schedIn` tick with RX idle, the DMA's remaining beat count is read via `dmaRxRead_out()` without modifying the descriptor, giving the fill level `USART_RX_BUFFER_SIZE - btcnt`
+- The fill level is recorded together with the completion count it was read under (both inside a critical section), and only if it shows something new
+- `activeIn` applies a partial read only to the buffer it was taken for. It applies a partial for the active buffer before that buffer's completion, and one for the next buffer after it. A partial for a buffer that has since been retired or dropped is discarded.
+- A fill level at or below what was already forwarded is ignored. This covers a read that races a completion: the DMA has moved to the next buffer (low fill level) while its completion interrupt is still pending (count names the old buffer).
+
+**High-RX watchdog:** reading the in-progress transfer suspends the RX DMA channel briefly (`DmaChannel::readWriteback`). While bytes are streaming in, that suspension risks a SERCOM `BUFOVF` drop, since the SERCOM RX buffer is only two characters deep. So `schedIn` skips the partial read on any tick where a buffer completed since the previous tick. Full buffers are delivered by their completion regardless, so nothing is lost by skipping. A partial read only matters once RX goes idle, to extract a tail shorter than a buffer, and it happens on the first idle tick.
 
 **Buffer Return:**
-- Because RX buffers are never removed from the DMA chain, `recvReturnIn_handler()` is a no-op — downstream consumers borrow a view into a live DMA buffer and simply return ownership when done
+- Because RX buffers are never removed from the DMA chain, `recvReturnIn_handler()` is a no-op — downstream consumers borrow a view into a live DMA buffer and simply return ownership when done. Overrun is detected from the completion count rather than on return.
 
 This mechanism allows extraction of short messages without waiting for a full buffer, while keeping both RX buffers continuously available to the DMA.
 
-### 3.7 Signal Queue and ISR Safety
+### 3.7 ISR Safety
 
-The driver uses an internal signal queue to decouple ISR context from port invocations:
+The TX and RX DMA reply handlers run in ISR context. They only validate the reply and increment their completion count, so no F´ port call ever happens in ISR context. Each count has a single writer (its ISR); the main context only reads it, so no critical section is needed apart from the partial read, which must pair a fill level with a completion count.
 
-**Signal Queue:**
-- DMA completion handlers run in ISR context
-- ISR enqueues signals to internal queue (max 4 entries)
-- `activeIn_handler()` runs in normal context (via PassiveCycler)
-- Handler dequeues all pending signals and invokes output ports
-- Ensures no F´ port calls occur within ISR context
+DMA bus errors are treated as fatal. A bus error is raised by the DMAC only when the channel is handed an invalid source/destination address — a programming error that cannot occur with correctly configured descriptors. The TX/RX DMA reply ISRs therefore assert immediately (`FW_ASSERT(false, m_sercom)`) on a `BUS_ERROR` status rather than attempting to recover the channel.
 
-**Signal Types:**
-- `TX_BUFFER_OK`: TX DMA completed successfully
-- `RX_BUFFER_PARTIAL`: A `schedIn` poll found new bytes; drain them from the active buffer in place (advances `m_active_processed`, leaves the active buffer in the DMA chain)
-- `RX_BUFFER_DONE`: RX buffer filled; drain the buffer remainder, then flip the active buffer and reset `m_active_processed`
+The ISR asserts would only fire on a programming error, never on rate or line conditions: a completion without a queued send, or an RX completion that reports remaining bytes.
 
-Both RX signals carry the count of newly available bytes in the `rx_bytes` field, computed at signal-generation time; `activeIn_handler()` uses it directly to size the forwarded buffer view.
+### 3.8 Telemetry
 
-DMA bus errors are **not** carried through the signal queue. A bus error is raised by the DMAC only when the channel is handed an invalid source/destination address — a programming error that cannot occur with correctly configured descriptors. The TX/RX DMA reply ISRs therefore assert immediately (`FW_ASSERT(false, m_sercom)`) on a `BUS_ERROR` status rather than attempting to recover the channel.
+All channels are cumulative counters written on every `schedIn` tick.
+
+| Channel       | Meaning |
+| ------------- | ------- |
+| `rxOverflows` | SERCOM hardware RX overflows (`STATUS.BUFOVF`): bytes the peripheral dropped because the RX DMA did not service it within two character times |
+| `rxOverruns`  | Whole RX buffers the DMA refilled before the driver drained them (`activeIn` not cycled fast enough for the RX rate) |
+| `rxBytes`     | Bytes forwarded downstream on `recv` |
+| `txBytes`     | Bytes accepted for transmission on `send` |
+
+### 3.9 Sequence Diagrams
+
+TX:
+
+```mermaid
+sequenceDiagram
+    participant P as Producer (Framer)
+    participant U as UsartDriver
+    participant D as DmaDriver
+    participant C as PassiveCycler
+    P->>U: send(buffer)
+    U->>D: dmaQueueOut[TX] (buffer -> DATA)
+    D-->>U: dmaReplyIn[TX] (ISR): count TX completion
+    C->>U: activeIn
+    U->>P: sendReturnOut(buffer, OP_OK)
+```
+
+RX, with a partial read during idle and a completion:
+
+```mermaid
+sequenceDiagram
+    participant D as DmaDriver
+    participant U as UsartDriver
+    participant R as Rate group
+    participant C as PassiveCycler
+    participant F as Consumer (FrameAccumulator)
+    R->>U: schedIn (RX idle)
+    U->>D: dmaRxRead (fill level of active buffer)
+    Note over U: record (fill level, completion count)
+    C->>U: activeIn
+    U->>F: recv(new bytes of active buffer)
+    D-->>U: dmaReplyIn[RX] (ISR): count RX completion
+    R->>U: schedIn (completion since last tick: skip read)
+    C->>U: activeIn
+    U->>F: recv(remainder of active buffer)
+    Note over U: flip active buffer
+```
 
 ## 4. Usage
 
@@ -231,7 +279,7 @@ namespace Samd21 {
 enum UsartDriverConfig {
     //! Length of the TX job queue
     USART_TX_BUFFER_N = 2,
-    
+
     //! Length of each Rx buffer
     //! Each USART driver will allocate two Rx buffers
     USART_RX_BUFFER_SIZE = 256,
@@ -244,6 +292,8 @@ enum UsartDriverConfig {
 - `USART_RX_BUFFER_SIZE`: Each UsartDriver instance allocates **two** RX buffers of this size statically. Total memory per instance = `2 * USART_RX_BUFFER_SIZE` bytes. On SAMD21 with 16KB RAM, this is a significant allocation — size accordingly. Default is 256 bytes (512 bytes total per instance).
 
 ### 4.2 Error Handling
+
+**RX faster than the driver drains it:** not an error condition. Lost buffers are dropped and counted in `rxOverruns`, and reception continues (§3.6). Hardware drops are counted in `rxOverflows`.
 
 **DMA Bus Errors (TX and RX):**
 A DMA `BUS_ERROR` is only raised when the DMAC is given an invalid source or destination address. For this driver the descriptors are built from statically allocated buffers and the SERCOM `DATA` register, so a bus error indicates a programming error rather than a recoverable runtime condition. Both the TX and RX DMA reply ISRs therefore assert immediately (`FW_ASSERT(false, m_sercom)`) when a `BUS_ERROR` status is received. There is no attempt to flush the TX queue or reset the RX channel — the failure is treated as fatal.
@@ -329,7 +379,7 @@ while (true) {
 }
 ```
 
-The `activeIn_handler()` processes the signal queue, returning buffers and status to producers/consumers.
+The `activeIn_handler()` delivers DMA completions, returning buffers and status to producers/consumers.
 
 **Rate Group Cycling:**
 
@@ -338,18 +388,18 @@ The `activeIn_handler()` processes the signal queue, returning buffers and statu
 rateGroup1Hz.RateGroupMemberOut[0] -> usartDriver.schedIn
 ```
 
-The `schedIn_handler()` polls the in-progress RX transfer on every tick and enqueues a partial-frame extraction whenever new bytes have arrived.
+The `schedIn_handler()` polls the in-progress RX transfer on idle ticks and records a partial read whenever new bytes have arrived.
 
 ### 4.5 Topology Connections
 
 ```fpp
 instance passiveCycler: Svc.PassiveCycler base id 0xD00
 instance usartDriver: Samd21.UsartDriver base id 0xF00
-instance dmacDriver: Samd21.DmacDriver base id 0xF10
+instance dmaDriver: Samd21.DmaDriver base id 0xF10
 instance rateGroup1Hz: Svc.ActiveRateGroup base id 0xF30
 
 connections UsartComm {
-  # REQUIRED: Cycler drives the driver (processes signal queue from ISRs)
+  # REQUIRED: Cycler drives the driver (delivers DMA completions counted by the ISRs)
   passiveCycler.cycleOut -> usartDriver.activeIn
 
   # RECOMMENDED: Rate group ticks drive per-tick RX polling (detects partial RX frames)
@@ -394,28 +444,30 @@ This component has been tested on the following hardware venues with the followi
 | Microchip Curiosity Nano | SAMD21G17A | SERCOM3   | Async, 8N1 | 230400 | LSB-first  | Y        |     |
 | Microchip Curiosity Nano | SAMD21G17A | SERCOM3   | Async, 8N1 | 460800 | LSB-first  | Y        |     |
 | Microchip Curiosity Nano | SAMD21G17A | SERCOM3   | Async, 8N1 | 921600 | LSB-first  | Y        |     |
+| FFB                      | SAMD21J17D | SERCOM4/2 | Async, 8N1 | 115200 | LSB-first  |          | Y   |
 
 ## 5. Performance Characteristics
 
 ### 5.1 Timing
 
-- **TX Latency**: Single DMA setup overhead (?? CPU cycles) + DMA transfer time
-- **RX Latency**: DMA transfer time + up to one rate group period (partial frames extracted on the next `schedIn` tick)
-- **ISR Duration**: < ?? CPU cycles (signal enqueue only, no port calls)
+- **TX Latency**: one DMA descriptor setup in `send_handler()` + DMA transfer time; the buffer is returned on the first `activeIn` after the transfer completes
+- **RX Latency**: full buffers on the first `activeIn` after completion; a shorter tail up to one rate group period after RX goes idle (the first idle `schedIn` tick)
+- **ISR Duration**: reply validation and one counter increment, no port calls. Not measured on hardware.
 
 ### 5.2 Memory Usage
 
-- **Static per instance**: 
-  - Component state: ~80 bytes (queues, state machines, flags)
+- **Static per instance** (SAMD21-UART-008):
+  - Component state: ~60 bytes (counters, RX state, flags)
   - RX buffers: `2 * USART_RX_BUFFER_SIZE` bytes (default: 512 bytes)
-  - TX queue: `USART_TX_BUFFER_N * sizeof(ThinBuffer)` ≈ 32 bytes
-  - **Total**: 660 bytes per instance (with default config)
+  - TX queue: `USART_TX_BUFFER_N * sizeof(ThinBuffer)` (8 bytes each)
+  - **Total**: about 590 bytes per instance with the default config, plus the F´ component base
 - **Dynamic**: 0 bytes (no heap allocations)
 - **Stack**: Minimal (< 100 bytes worst-case for handler call chains)
 
 ### 5.3 Limitations
 
 - Maximum TX queue depth: `USART_TX_BUFFER_N` (configurable, default = 2)
-- RX buffer overrun occurs if the driver is not cycled (`activeIn`/`schedIn`) fast enough to drain the active buffer before the DMA laps back around the circular chain and overwrites unread bytes. Because downstream consumers borrow a view into a live DMA buffer, they must consume the data before this happens.
+- RX buffer overrun occurs if `activeIn` is not cycled fast enough to drain the active buffer before the DMA laps back around the circular chain and overwrites unread bytes. The driver detects this, drops the lost buffers and counts them in `rxOverruns` (§3.6). Because downstream consumers borrow a view into a live DMA buffer, they must also consume the data before the DMA laps it.
+- Sustained throughput on the F´ path is verified at 115200 baud (SAMD21-UART-009). Loopback is verified to 921600 baud.
 - Partial RX frame extraction resolution limited by rate group frequency (e.g., 125ms at 8Hz)
 - Component configuration is one-time only (no runtime reconfiguration)

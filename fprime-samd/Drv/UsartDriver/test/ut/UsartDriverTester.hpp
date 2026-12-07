@@ -66,6 +66,14 @@ class UsartDriverTester : public UsartDriverGTestBase {
     void testRxMultiplePartials();
     void testRecvReturnIn();
     void testRxChannelError();
+    void testSchedInSkipsWhileRxBusy();
+    void testRxPartialThenDone();
+    void testRxPartialRacesDone();
+    void testRxPartialAfterDone();
+    void testRxBurstCompletions();
+    void testRxOverrunOneLap();
+    void testTxBurstCompletions();
+    void testNullBuffers();
 
     // Unconfigured behavior
     void testSchedInUnconfigured();

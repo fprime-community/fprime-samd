@@ -164,6 +164,46 @@ TEST(Rx, ChannelError) {
 // Unconfigured behavior
 // ----------------------------------------------------------------------
 
+TEST(Rx, SchedInSkipsWhileRxBusy) {
+    Samd21::UsartDriverTester tester;
+    tester.testSchedInSkipsWhileRxBusy();
+}
+
+TEST(Rx, PartialThenDone) {
+    Samd21::UsartDriverTester tester;
+    tester.testRxPartialThenDone();
+}
+
+TEST(Rx, PartialRacesDone) {
+    Samd21::UsartDriverTester tester;
+    tester.testRxPartialRacesDone();
+}
+
+TEST(Rx, PartialAfterDone) {
+    Samd21::UsartDriverTester tester;
+    tester.testRxPartialAfterDone();
+}
+
+TEST(Rx, BurstCompletions) {
+    Samd21::UsartDriverTester tester;
+    tester.testRxBurstCompletions();
+}
+
+TEST(Rx, OverrunOneLap) {
+    Samd21::UsartDriverTester tester;
+    tester.testRxOverrunOneLap();
+}
+
+TEST(Send, BurstCompletions) {
+    Samd21::UsartDriverTester tester;
+    tester.testTxBurstCompletions();
+}
+
+TEST(Send, NullBuffers) {
+    Samd21::UsartDriverTester tester;
+    tester.testNullBuffers();
+}
+
 TEST(Unconfigured, SchedIn) {
     COMMENT("schedIn before configure() is a safe no-op");
     Samd21::UsartDriverTester tester;

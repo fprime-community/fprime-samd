@@ -52,32 +52,89 @@ static void waitForUsartFlag(Sercom* sercom_hw, U32 mask) {
     FW_ASSERT(limit != 0);
 }
 
+//! Asynchronous arithmetic BAUD scale: BAUD = BAUD_SCALE * (1 - S * f_BAUD / f_ref)
+static constexpr U64 ASYNC_BAUD_SCALE = 65536;
+
+//! Samples per bit (S) for 16x oversampling (CTRLA.SAMPR = 0)
+static constexpr U64 ASYNC_SAMPLES_PER_BIT = 16;
+
+//! Synchronous mode: f_BAUD = f_ref / (SYNC_BAUD_DIVISOR * (BAUD + 1))
+static constexpr U64 SYNC_BAUD_DIVISOR = 2;
+
+//! Synchronous mode uses only the 8 LSBs of BAUD
+static constexpr U32 SYNC_BAUD_MAX = 255;
+
+//! CTRLA.CMODE field values
+static constexpr U8 CMODE_ASYNC = 0;
+static constexpr U8 CMODE_SYNC = 1;
+
+//! CTRLA.RXPO field values (RxD pad)
+static constexpr U8 RXPO_PAD0 = 0;
+static constexpr U8 RXPO_PAD1 = 1;
+static constexpr U8 RXPO_PAD2 = 2;
+static constexpr U8 RXPO_PAD3 = 3;
+
+//! CTRLA.TXPO field values
+static constexpr U8 TXPO_PAD0_XCK_PAD1 = 0;
+static constexpr U8 TXPO_PAD2_XCK_PAD3 = 1;
+static constexpr U8 TXPO_PAD0_RTS_PAD2_CTS_PAD3 = 2;
+
+//! CTRLB.CHSIZE field values
+static constexpr U8 CHSIZE_8_BITS = 0;
+static constexpr U8 CHSIZE_9_BITS = 1;
+static constexpr U8 CHSIZE_5_BITS = 5;
+static constexpr U8 CHSIZE_6_BITS = 6;
+static constexpr U8 CHSIZE_7_BITS = 7;
+
+//! CTRLA.DORD field values
+static constexpr U8 DORD_MSB_FIRST = 0;
+static constexpr U8 DORD_LSB_FIRST = 1;
+
+//! CTRLA.FORM field values
+static constexpr U8 FORM_NO_PARITY = 0;
+static constexpr U8 FORM_PARITY = 1;
+
+//! CTRLB.PMODE field values
+static constexpr U8 PMODE_EVEN = 0;
+static constexpr U8 PMODE_ODD = 1;
+
+//! CTRLB.SBMODE field values
+static constexpr U8 SBMODE_ONE = 0;
+static constexpr U8 SBMODE_TWO = 1;
+
+//! CTRLA.SAMPR: 16x oversampling, arithmetic baud generation
+static constexpr U8 SAMPR_16X_ARITHMETIC = 0;
+
 //! Calculate BAUD register value based on baud rate and mode
 static U16 calculateBaud(UsartDriver::BaudRate baud_rate, UsartDriver::CommunicationMode mode) {
     const U64 f_ref = F_CPU;
-    const U32 f_baud = static_cast<U32>(baud_rate);
-    U16 baud_value;
+    const U64 f_baud = static_cast<U64>(baud_rate);
+    U16 baud_value = 0;
 
     switch (mode) {
         case UsartDriver::CommunicationMode::ASYNC: {
             // Asynchronous Arithmetic mode (§27.6.2.3, Table 26-2)
             // BAUD = 65536 * (1 - S * (f_BAUD / f_ref))
             // where S = 16 (oversampling)
-            const U32 S = 16;
-            U64 top = 65536ULL * S * static_cast<U64>(f_baud);
-            baud_value = 65536 - static_cast<U64>(top / f_ref);
+            const U64 top = ASYNC_BAUD_SCALE * ASYNC_SAMPLES_PER_BIT * f_baud;
+            // S * f_BAUD must stay below f_ref or BAUD underflows
+            FW_ASSERT(top < (ASYNC_BAUD_SCALE * f_ref), static_cast<FwAssertArgType>(f_baud));
+            baud_value = static_cast<U16>(ASYNC_BAUD_SCALE - (top / f_ref));
             break;
         }
-        case UsartDriver::CommunicationMode::SYNC:
+        case UsartDriver::CommunicationMode::SYNC: {
             // Synchronous mode (§27.6.2.3, Table 26-2)
             // BAUD = (f_ref / (2 * f_BAUD))
-            baud_value = f_ref / (2 * f_baud);
+            const U64 sync_baud = f_ref / (SYNC_BAUD_DIVISOR * f_baud);
 
             // Validate range
-            FW_ASSERT(baud_value <= 255, baud_value);
+            FW_ASSERT(sync_baud <= SYNC_BAUD_MAX, static_cast<FwAssertArgType>(sync_baud));
+            baud_value = static_cast<U16>(sync_baud);
             break;
+        }
         default:
             FW_ASSERT(false, static_cast<FwAssertArgType>(mode));
+            break;
     }
 
     return baud_value;
@@ -160,10 +217,10 @@ void UsartHal::configure(SercomKind sercom,
     // Step 2: Select communication mode
     switch (mode) {
         case UsartDriver::CommunicationMode::ASYNC:
-            ctrla.bit.CMODE = 0;  // Asynchronous
+            ctrla.bit.CMODE = CMODE_ASYNC;
             break;
         case UsartDriver::CommunicationMode::SYNC:
-            ctrla.bit.CMODE = 1;  // Synchronous
+            ctrla.bit.CMODE = CMODE_SYNC;
             break;
         default:
             FW_ASSERT(false, static_cast<FwAssertArgType>(mode));
@@ -172,16 +229,16 @@ void UsartHal::configure(SercomKind sercom,
     // Step 3: Select RX pin
     switch (rx) {
         case UsartDriver::RxPinOut::PAD0:
-            ctrla.bit.RXPO = 0;  // RxD on PAD[0]
+            ctrla.bit.RXPO = RXPO_PAD0;
             break;
         case UsartDriver::RxPinOut::PAD1:
-            ctrla.bit.RXPO = 1;  // RxD on PAD[1]
+            ctrla.bit.RXPO = RXPO_PAD1;
             break;
         case UsartDriver::RxPinOut::PAD2:
-            ctrla.bit.RXPO = 2;  // RxD on PAD[2]
+            ctrla.bit.RXPO = RXPO_PAD2;
             break;
         case UsartDriver::RxPinOut::PAD3:
-            ctrla.bit.RXPO = 3;  // RxD on PAD[3]
+            ctrla.bit.RXPO = RXPO_PAD3;
             break;
         default:
             FW_ASSERT(false, static_cast<FwAssertArgType>(rx));
@@ -190,13 +247,13 @@ void UsartHal::configure(SercomKind sercom,
     // Step 4: Select TX pin
     switch (tx) {
         case UsartDriver::TxPinOut::PAD0:
-            ctrla.bit.TXPO = 0;  // TxD on PAD[0], XCK on PAD[1]
+            ctrla.bit.TXPO = TXPO_PAD0_XCK_PAD1;
             break;
         case UsartDriver::TxPinOut::PAD2_XCK_PAD3:
-            ctrla.bit.TXPO = 1;  // TxD on PAD[2], XCK on PAD[3]
+            ctrla.bit.TXPO = TXPO_PAD2_XCK_PAD3;
             break;
         case UsartDriver::TxPinOut::PAD0_RTS_PAD2_CTS_PAD3:
-            ctrla.bit.TXPO = 2;  // TxD on PAD[0], RTS on PAD[2], CTS on PAD[3]
+            ctrla.bit.TXPO = TXPO_PAD0_RTS_PAD2_CTS_PAD3;
             break;
         default:
             FW_ASSERT(false, static_cast<FwAssertArgType>(tx));
@@ -205,19 +262,19 @@ void UsartHal::configure(SercomKind sercom,
     // Step 5: Configure character size
     switch (data_bits) {
         case UsartDriver::DataBits::BITS_5:
-            ctrlb.bit.CHSIZE = 5;  // 5 data bits
+            ctrlb.bit.CHSIZE = CHSIZE_5_BITS;
             break;
         case UsartDriver::DataBits::BITS_6:
-            ctrlb.bit.CHSIZE = 6;  // 6 data bits
+            ctrlb.bit.CHSIZE = CHSIZE_6_BITS;
             break;
         case UsartDriver::DataBits::BITS_7:
-            ctrlb.bit.CHSIZE = 7;  // 7 data bits
+            ctrlb.bit.CHSIZE = CHSIZE_7_BITS;
             break;
         case UsartDriver::DataBits::BITS_8:
-            ctrlb.bit.CHSIZE = 0;  // 8 data bits (default)
+            ctrlb.bit.CHSIZE = CHSIZE_8_BITS;
             break;
         case UsartDriver::DataBits::BITS_9:
-            ctrlb.bit.CHSIZE = 1;  // 9 data bits
+            ctrlb.bit.CHSIZE = CHSIZE_9_BITS;
             break;
         default:
             FW_ASSERT(false, static_cast<FwAssertArgType>(data_bits));
@@ -226,10 +283,10 @@ void UsartHal::configure(SercomKind sercom,
     // Step 6: Set data order
     switch (data_order) {
         case UsartDriver::DataOrder::MSB_FIRST:
-            ctrla.bit.DORD = 0;  // MSB transmitted first
+            ctrla.bit.DORD = DORD_MSB_FIRST;
             break;
         case UsartDriver::DataOrder::LSB_FIRST:
-            ctrla.bit.DORD = 1;  // LSB transmitted first
+            ctrla.bit.DORD = DORD_LSB_FIRST;
             break;
         default:
             FW_ASSERT(false, static_cast<FwAssertArgType>(data_order));
@@ -238,11 +295,11 @@ void UsartHal::configure(SercomKind sercom,
     // Step 7a: Enable parity mode
     switch (parity) {
         case UsartDriver::Parity::NONE:
-            ctrla.bit.FORM = 0;  // USART frame without parity
+            ctrla.bit.FORM = FORM_NO_PARITY;
             break;
         case UsartDriver::Parity::EVEN:
         case UsartDriver::Parity::ODD:
-            ctrla.bit.FORM = 1;  // USART frame with parity
+            ctrla.bit.FORM = FORM_PARITY;
             break;
         default:
             FW_ASSERT(false, static_cast<FwAssertArgType>(parity));
@@ -252,10 +309,10 @@ void UsartHal::configure(SercomKind sercom,
     switch (parity) {
         case UsartDriver::Parity::NONE:
         case UsartDriver::Parity::EVEN:
-            ctrlb.bit.PMODE = 0;  // Even parity
+            ctrlb.bit.PMODE = PMODE_EVEN;  // Ignored when FORM has no parity
             break;
         case UsartDriver::Parity::ODD:
-            ctrlb.bit.PMODE = 1;  // Odd parity
+            ctrlb.bit.PMODE = PMODE_ODD;
             break;
         default:
             FW_ASSERT(false, static_cast<FwAssertArgType>(parity));
@@ -264,16 +321,16 @@ void UsartHal::configure(SercomKind sercom,
     // Step 8: Configure stop bits (CTRLB.SBMODE: 0=1 stop bit, 1=2 stop bits)
     switch (stop_bits) {
         case UsartDriver::StopBits::ONE:
-            ctrlb.bit.SBMODE = 0;  // 1 stop bit
+            ctrlb.bit.SBMODE = SBMODE_ONE;
             break;
         case UsartDriver::StopBits::TWO:
-            ctrlb.bit.SBMODE = 1;  // 2 stop bits
+            ctrlb.bit.SBMODE = SBMODE_TWO;
             break;
         default:
             FW_ASSERT(false, static_cast<FwAssertArgType>(stop_bits));
     }
 
-    ctrla.bit.SAMPR = 0;
+    ctrla.bit.SAMPR = SAMPR_16X_ARITHMETIC;
     ctrlb.bit.RXEN = 1;
     ctrlb.bit.TXEN = 1;
 
@@ -312,6 +369,7 @@ void UsartHal::configure(SercomKind sercom,
 }
 
 void UsartHal::sendSync(SercomKind sercom, const U8* data, U32 size) {
+    FW_ASSERT((data != nullptr) || (size == 0), static_cast<FwAssertArgType>(size));
     Sercom* sercom_hw = SercomUtil::getHardware(sercom);
     for (U32 i = 0; i < size; i++) {
         waitForUsartFlag(sercom_hw, SERCOM_USART_INTFLAG_DRE);

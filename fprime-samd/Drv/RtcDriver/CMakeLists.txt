@@ -33,6 +33,7 @@ register_fprime_library(
         "${CMAKE_CURRENT_LIST_DIR}/RtcDriver.cpp"
         ${RTC_HARDWARE_SOURCE}
     DEPENDS
+        fprime-samd_Drv_Types
         fprime-samd_Svc_Types
         config-fprime-samd
 )
