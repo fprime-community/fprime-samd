@@ -11,7 +11,7 @@ lib/fprime-samd/fprime-samd/Drv/GpioDriver/GpioDriver.cpp
 lib/fprime-samd/fprime-samd/Drv/I2cDriver/I2cDriver.cpp
                                              354     333    94%   166-167,263-264,293-294,346-347,359-360,364-365,369,375-376,431-432,493-494,583-584
 lib/fprime-samd/fprime-samd/Drv/RtcDriver/RtcDriver.cpp
-                                              71      67    94%   90-91,106-107
+                                              88      84    95%   114-115,130-131
 lib/fprime-samd/fprime-samd/Drv/SpiDriver/SpiDriver.cpp
                                              195     192    98%   89-90,270
 lib/fprime-samd/fprime-samd/Drv/SystemInfo/SystemInfo.cpp
@@ -21,9 +21,7 @@ lib/fprime-samd/fprime-samd/Drv/Types/Sercom.cpp
 lib/fprime-samd/fprime-samd/Drv/Types/ThinBuffer.cpp
                                               11      11   100%
 lib/fprime-samd/fprime-samd/Drv/UsartDriver/UsartDriver.cpp
-                                             173     163    94%   199-200,221-222,225-226,239-240,259-260
-lib/fprime-samd/fprime-samd/Drv/UsartDriver/UsartDriver.hpp
-                                               2       2   100%
+                                             175     169    96%   240-241,265-266,282-283
 lib/fprime-samd/fprime-samd/Svc/FatalHandler/FatalHandler.cpp
                                               50      48    96%   137,140
 lib/fprime-samd/fprime-samd/Svc/FatalHandler/FatalHandlerAssertHook.cpp
@@ -67,5 +65,5 @@ lib/fprime-samd/fprime-samd/Svc/Types/PrmRecord.cpp
 lib/fprime-samd/fprime-samd/Svc/Types/PrmRecord.hpp
                                                6       6   100%
 ------------------------------------------------------------------------------
-TOTAL                                       2209    2153    97%
+TOTAL                                       2226    2174    97%
 ------------------------------------------------------------------------------

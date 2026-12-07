@@ -1,7 +1,7 @@
 # unit-test console output: Svc/StaticCmdDispatcher
 
 ==============================================================================
-PASSED  fprime-samd_Svc_StaticCmdDispatcher_ut_exe  (0.04s)
+PASSED  fprime-samd_Svc_StaticCmdDispatcher_ut_exe  (0.03s)
 ==============================================================================
 [==========] Running 14 tests from 1 test suite.
 [----------] Global test environment set-up.
@@ -15,7 +15,7 @@ PASSED  fprime-samd_Svc_StaticCmdDispatcher_ut_exe  (0.04s)
 ***************************************
 an opcode reaches the instance whose base id it was generated from
 ***************************************
-[       OK ] StaticCmdDispatcherTest.RoutesEachInstanceByBaseId (0 ms)
+[       OK ] StaticCmdDispatcherTest.RoutesEachInstanceByBaseId (1 ms)
 [ RUN      ] StaticCmdDispatcherTest.RoutesOwnCommands
 
 ***************************************

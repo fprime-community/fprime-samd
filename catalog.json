@@ -3,23 +3,23 @@
   "generator": "fprime-samd/.github/scripts/coverage_site.py",
   "ref": "main",
   "ref_type": "branch",
-  "commit": "dd3dc224497ecea25fc17be3b1a3b39806e0318c",
-  "generated_at": "2026-12-07T01:08:29Z",
+  "commit": "ab1580b3472a1409800229782ac029d999a0f6d9",
+  "generated_at": "2026-12-07T15:49:41Z",
   "thresholds": {
     "platinum": 95.0,
     "gold": 90.0,
     "silver": 80.0
   },
   "overall": {
-    "line_pct": 97.46,
-    "line_covered": 2153,
-    "line_total": 2209,
+    "line_pct": 97.66,
+    "line_covered": 2174,
+    "line_total": 2226,
     "function_pct": 99.12,
-    "function_covered": 225,
-    "function_total": 227,
-    "branch_pct": 60.77,
-    "branch_covered": 1712,
-    "branch_total": 2817,
+    "function_covered": 226,
+    "function_total": 228,
+    "branch_pct": 61.07,
+    "branch_covered": 1713,
+    "branch_total": 2805,
     "report": "coverage/coverage-all.html"
   },
   "overall_tier": "platinum",
@@ -30,7 +30,7 @@
     "passed": 22,
     "failed": 0,
     "skipped": 0,
-    "duration": 8.676,
+    "duration": 6.744,
     "report": "tests/index.html"
   },
   "modules": [
@@ -56,7 +56,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 1.544,
+        "duration": 1.19,
         "report": "Drv/AdcDriver/tests/index.html"
       },
       "tier": "platinum"
@@ -91,7 +91,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 0.034,
+        "duration": 0.019,
         "report": "Drv/GpioDriver/tests/index.html"
       },
       "tier": "platinum"
@@ -118,7 +118,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 0.064,
+        "duration": 0.054,
         "report": "Drv/I2cDriver/tests/index.html"
       },
       "tier": "gold"
@@ -128,15 +128,15 @@
       "has_ut": true,
       "has_coverage": true,
       "coverage": {
-        "line_pct": 94.37,
-        "line_covered": 67,
-        "line_total": 71,
+        "line_pct": 95.45,
+        "line_covered": 84,
+        "line_total": 88,
         "function_pct": 100.0,
-        "function_covered": 7,
-        "function_total": 7,
-        "branch_pct": 80.49,
-        "branch_covered": 33,
-        "branch_total": 41,
+        "function_covered": 8,
+        "function_total": 8,
+        "branch_pct": 80.36,
+        "branch_covered": 45,
+        "branch_total": 56,
         "report": "Drv/RtcDriver/coverage/index.html"
       },
       "tests": {
@@ -145,10 +145,10 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 0.893,
+        "duration": 0.725,
         "report": "Drv/RtcDriver/tests/index.html"
       },
-      "tier": "gold"
+      "tier": "platinum"
     },
     {
       "path": "Drv/SpiDriver",
@@ -172,7 +172,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 2.482,
+        "duration": 1.718,
         "report": "Drv/SpiDriver/tests/index.html"
       },
       "tier": "platinum"
@@ -199,7 +199,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 0.032,
+        "duration": 0.023,
         "report": "Drv/SystemInfo/tests/index.html"
       },
       "tier": "platinum"
@@ -217,15 +217,15 @@
       "has_ut": true,
       "has_coverage": true,
       "coverage": {
-        "line_pct": 94.29,
-        "line_covered": 165,
+        "line_pct": 96.57,
+        "line_covered": 169,
         "line_total": 175,
         "function_pct": 100.0,
         "function_covered": 15,
         "function_total": 15,
-        "branch_pct": 92.13,
-        "branch_covered": 117,
-        "branch_total": 127,
+        "branch_pct": 87.1,
+        "branch_covered": 108,
+        "branch_total": 124,
         "report": "Drv/UsartDriver/coverage/index.html"
       },
       "tests": {
@@ -234,10 +234,10 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 1.161,
+        "duration": 1.311,
         "report": "Drv/UsartDriver/tests/index.html"
       },
-      "tier": "gold"
+      "tier": "platinum"
     },
     {
       "path": "Os/Queue",
@@ -280,7 +280,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 0.472,
+        "duration": 0.313,
         "report": "Svc/FatalHandler/tests/index.html"
       },
       "tier": "platinum"
@@ -307,7 +307,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 0.049,
+        "duration": 0.038,
         "report": "Svc/FprimeRouter/tests/index.html"
       },
       "tier": "platinum"
@@ -334,7 +334,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 0.034,
+        "duration": 0.022,
         "report": "Svc/Framer/tests/index.html"
       },
       "tier": "platinum"
@@ -361,7 +361,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 0.053,
+        "duration": 0.026,
         "report": "Svc/PassiveCycler/tests/index.html"
       },
       "tier": "platinum"
@@ -388,7 +388,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 0.125,
+        "duration": 0.052,
         "report": "Svc/PassiveEventManager/tests/index.html"
       },
       "tier": "platinum"
@@ -415,7 +415,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 1.121,
+        "duration": 0.817,
         "report": "Svc/PassiveRateGroupDriver/tests/index.html"
       },
       "tier": "platinum"
@@ -442,7 +442,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 0.042,
+        "duration": 0.032,
         "report": "Svc/PrmStorage/tests/index.html"
       },
       "tier": "platinum"
@@ -469,7 +469,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 0.03,
+        "duration": 0.019,
         "report": "Svc/ProcTime/tests/index.html"
       },
       "tier": "platinum"
@@ -496,7 +496,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 0.061,
+        "duration": 0.046,
         "report": "Svc/Seq/tests/index.html"
       },
       "tier": "platinum"
@@ -523,7 +523,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 0.042,
+        "duration": 0.032,
         "report": "Svc/StaticCmdDispatcher/tests/index.html"
       },
       "tier": "platinum"
@@ -558,7 +558,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 0.079,
+        "duration": 0.043,
         "report": "Svc/StaticPrmDb/tests/index.html"
       },
       "tier": "platinum"
@@ -585,7 +585,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 0.038,
+        "duration": 0.03,
         "report": "Svc/StaticTlmPacketizer/tests/index.html"
       },
       "tier": "platinum"
@@ -612,7 +612,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 0.041,
+        "duration": 0.028,
         "report": "Svc/SyncFramer/tests/index.html"
       },
       "tier": "platinum"
@@ -639,7 +639,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 0.034,
+        "duration": 0.023,
         "report": "Svc/ThinBufferManager/tests/index.html"
       },
       "tier": "platinum"
@@ -666,7 +666,7 @@
         "passed": 1,
         "failed": 0,
         "skipped": 0,
-        "duration": 0.247,
+        "duration": 0.182,
         "report": "Svc/TmFramer/tests/index.html"
       },
       "tier": "platinum"

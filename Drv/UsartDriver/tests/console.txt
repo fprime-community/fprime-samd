@@ -1,10 +1,10 @@
 # unit-test console output: Drv/UsartDriver
 
 ==============================================================================
-PASSED  fprime-samd_Drv_UsartDriver_ut_exe  (1.16s)
+PASSED  fprime-samd_Drv_UsartDriver_ut_exe  (1.31s)
 ==============================================================================
-[STest::Random] Generated seed 579300 from system time
-[==========] Running 25 tests from 7 test suites.
+[STest::Random] Generated seed 580157 from system time
+[==========] Running 33 tests from 7 test suites.
 [----------] Global test environment set-up.
 [----------] 3 tests from Configure
 [ RUN      ] Configure.Nominal
@@ -16,7 +16,7 @@ configure() programs the SERCOM once and makes no port calls
 ***************************************
 (RQ)       SAMD21-UART-001: The UsartDriver shall configure SERCOM peripherals for USART operation
 ***************************************
-[       OK ] Configure.Nominal (3 ms)
+[       OK ] Configure.Nominal (1 ms)
 [ RUN      ] Configure.AllParameters
 
 ***************************************
@@ -36,8 +36,8 @@ a second configure() asserts
 ***************************************
 (RQ)       SAMD21-UART-001: The UsartDriver shall configure SERCOM peripherals for USART operation (once)
 ***************************************
-[       OK ] Configure.Twice (224 ms)
-[----------] 3 tests from Configure (228 ms total)
+[       OK ] Configure.Twice (158 ms)
+[----------] 3 tests from Configure (160 ms total)
 
 [----------] 6 tests from Start
 [ RUN      ] Start.Nominal
@@ -73,7 +73,7 @@ start() before configure() asserts
 ***************************************
 (RQ)       SAMD21-UART-001: The UsartDriver shall configure SERCOM peripherals for USART operation
 ***************************************
-[       OK ] Start.BeforeConfigure (227 ms)
+[       OK ] Start.BeforeConfigure (156 ms)
 [ RUN      ] Start.Twice
 
 ***************************************
@@ -83,7 +83,7 @@ a second start() asserts rather than re-queueing the RX buffers
 ***************************************
 (RQ)       SAMD21-UART-003: The UsartDriver shall implement double-buffering for continuous RX
 ***************************************
-[       OK ] Start.Twice (217 ms)
+[       OK ] Start.Twice (150 ms)
 [ RUN      ] Start.SchedInBeforeStart
 
 ***************************************
@@ -104,9 +104,9 @@ sendSync works after configure() alone, for early fatal reporting
 (RQ)       SAMD21-UART-006: The UsartDriver shall provide synchronous blocking transmission for early boot diagnostics (usable once configure() returns, before start())
 ***************************************
 [       OK ] Start.SendSyncBeforeStart (0 ms)
-[----------] 6 tests from Start (447 ms total)
+[----------] 6 tests from Start (309 ms total)
 
-[----------] 4 tests from Send
+[----------] 6 tests from Send
 [ RUN      ] Send.Nominal
 
 ***************************************
@@ -150,8 +150,20 @@ TX DMA bus error asserts (invalid buffer pointer handed to DMA)
 ***************************************
 (RQ)       SAMD21-UART-002: The UsartDriver shall use DMA for transmission (an unrecoverable TX DMA bus error asserts)
 ***************************************
-[       OK ] Send.ChannelError (226 ms)
-[----------] 4 tests from Send (228 ms total)
+[       OK ] Send.ChannelError (151 ms)
+[ RUN      ] Send.BurstCompletions
+
+***************************************
+(RQ)       SAMD21-UART-005: The UsartDriver shall queue TX requests with asynchronous completion (every queued buffer is returned in order)
+***************************************
+[       OK ] Send.BurstCompletions (152 ms)
+[ RUN      ] Send.NullBuffers
+
+***************************************
+(RQ)       SAMD21-UART-005: The UsartDriver shall queue TX requests with asynchronous completion (a null buffer is rejected)
+***************************************
+[       OK ] Send.NullBuffers (309 ms)
+[----------] 6 tests from Send (615 ms total)
 
 [----------] 1 test from SendSync
 [ RUN      ] SendSync.Nominal
@@ -166,7 +178,7 @@ sendSync() transmits synchronously through the HAL with no DMA
 [       OK ] SendSync.Nominal (0 ms)
 [----------] 1 test from SendSync (0 ms total)
 
-[----------] 8 tests from Rx
+[----------] 14 tests from Rx
 [ RUN      ] Rx.SchedInNoData
 
 ***************************************
@@ -176,7 +188,7 @@ schedIn with no new bytes forwards nothing downstream
 ***************************************
 (RQ)       SAMD21-UART-004: The UsartDriver shall poll the in-progress RX transfer on each rate group tick (no new bytes yields no signal and no recv)
 ***************************************
-[       OK ] Rx.SchedInNoData (0 ms)
+[       OK ] Rx.SchedInNoData (1 ms)
 [ RUN      ] Rx.SchedInPartial
 
 ***************************************
@@ -246,8 +258,44 @@ RX DMA bus error asserts (invalid buffer pointer handed to DMA)
 ***************************************
 (RQ)       SAMD21-UART-002: The UsartDriver shall use DMA for reception (an unrecoverable RX DMA bus error asserts)
 ***************************************
-[       OK ] Rx.ChannelError (218 ms)
-[----------] 8 tests from Rx (222 ms total)
+[       OK ] Rx.ChannelError (190 ms)
+[ RUN      ] Rx.SchedInSkipsWhileRxBusy
+
+***************************************
+(RQ)       SAMD21-UART-004: The UsartDriver shall poll the in-progress RX transfer on rate group ticks while RX is idle (a tick after a full-buffer completion skips the read)
+***************************************
+[       OK ] Rx.SchedInSkipsWhileRxBusy (0 ms)
+[ RUN      ] Rx.PartialThenDone
+
+***************************************
+(RQ)       SAMD21-UART-003: The UsartDriver shall implement double-buffering for continuous RX (a partial read and the completion of the same buffer forward each byte exactly once)
+***************************************
+[       OK ] Rx.PartialThenDone (0 ms)
+[ RUN      ] Rx.PartialRacesDone
+
+***************************************
+(RQ)       SAMD21-UART-003: The UsartDriver shall implement double-buffering for continuous RX (a partial read that sees the next buffer is not applied to the completed one)
+***************************************
+[       OK ] Rx.PartialRacesDone (0 ms)
+[ RUN      ] Rx.PartialAfterDone
+
+***************************************
+(RQ)       SAMD21-UART-003: The UsartDriver shall implement double-buffering for continuous RX (a partial read taken after a completion applies to the next buffer)
+***************************************
+[       OK ] Rx.PartialAfterDone (0 ms)
+[ RUN      ] Rx.BurstCompletions
+
+***************************************
+(RQ)       SAMD21-UART-007: The UsartDriver shall continue operating when RX data arrives faster than it is drained, discarding unread data and counting it in telemetry
+***************************************
+[       OK ] Rx.BurstCompletions (0 ms)
+[ RUN      ] Rx.OverrunOneLap
+
+***************************************
+(RQ)       SAMD21-UART-007: The UsartDriver shall continue operating when RX data arrives faster than it is drained, discarding unread data and counting it in telemetry
+***************************************
+[       OK ] Rx.OverrunOneLap (0 ms)
+[----------] 14 tests from Rx (198 ms total)
 
 [----------] 2 tests from Unconfigured
 [ RUN      ] Unconfigured.SchedIn
@@ -270,7 +318,7 @@ activeIn before configure() is a safe no-op
 (RQ)       SAMD21-UART-005: The UsartDriver shall queue TX requests with asynchronous completion (an activeIn tick before configure() delivers nothing)
 ***************************************
 [       OK ] Unconfigured.ActiveIn (0 ms)
-[----------] 2 tests from Unconfigured (1 ms total)
+[----------] 2 tests from Unconfigured (0 ms total)
 
 [----------] 1 test from TriggerSource
 [ RUN      ] TriggerSource.Mapping
@@ -282,10 +330,10 @@ each SERCOM maps to its matching RX DMA trigger source
 ***************************************
 (RQ)       SAMD21-UART-002: The UsartDriver shall use DMA for both transmission and reception (the correct DMA trigger is selected per SERCOM)
 ***************************************
-[       OK ] TriggerSource.Mapping (1 ms)
-[----------] 1 test from TriggerSource (1 ms total)
+[       OK ] TriggerSource.Mapping (0 ms)
+[----------] 1 test from TriggerSource (0 ms total)
 
 [----------] Global test environment tear-down
-[==========] 25 tests from 7 test suites ran. (1131 ms total)
-[  PASSED  ] 25 tests.
+[==========] 33 tests from 7 test suites ran. (1285 ms total)
+[  PASSED  ] 33 tests.
 
