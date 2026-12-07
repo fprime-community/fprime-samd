@@ -17,7 +17,8 @@ class DmaDriver final : public DmaDriverComponentBase {
     //! Number of bits in the U32 used to track descriptor usage
     static constexpr U32 MAX_TRACKED_DESCRIPTORS = 32;
 
-    static_assert(DmaDriverConfig::DMA_DESCRIPTOR_N <= MAX_TRACKED_DESCRIPTORS, "Bit-field used to track DMAC Descriptor usage");
+    static_assert(DmaDriverConfig::DMA_DESCRIPTOR_N <= MAX_TRACKED_DESCRIPTORS,
+                  "Bit-field used to track DMAC Descriptor usage");
 
   public:
     // ----------------------------------------------------------------------
@@ -95,7 +96,8 @@ class DmaDriver final : public DmaDriverComponentBase {
     void freeDescriptor(DmacDescriptor* desc);
 
     //! Storage of DMA descriptors for queuing jobs on the DMAC
-    __attribute__((__aligned__(DMAC_DESCRIPTOR_ALIGNMENT))) DmacDescriptor m_descriptors[DmaDriverConfig::DMA_DESCRIPTOR_N];
+    __attribute__((
+        __aligned__(DMAC_DESCRIPTOR_ALIGNMENT))) DmacDescriptor m_descriptors[DmaDriverConfig::DMA_DESCRIPTOR_N];
 
     //! Bitfield tracking if the descriptor is in use
     U32 m_descriptors_used;

@@ -15,7 +15,8 @@ namespace Samd21 {
 // Global descriptor memory - 16-byte aligned, placed in special section
 __attribute__((__aligned__(DMAC_DESCRIPTOR_ALIGNMENT))) ::DmacDescriptor dmac_base[DMAC_CH_NUM] SECTION_DMAC_DESCRIPTOR;
 
-__attribute__((__aligned__(DMAC_DESCRIPTOR_ALIGNMENT))) ::DmacDescriptor dmac_writeback[DMAC_CH_NUM] SECTION_DMAC_DESCRIPTOR;
+__attribute__((
+    __aligned__(DMAC_DESCRIPTOR_ALIGNMENT))) ::DmacDescriptor dmac_writeback[DMAC_CH_NUM] SECTION_DMAC_DESCRIPTOR;
 
 DmaChannel::DmaChannel() : m_channel_id(0), m_busy(false), m_circular(false) {}
 
