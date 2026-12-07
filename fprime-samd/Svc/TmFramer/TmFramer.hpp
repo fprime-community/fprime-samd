@@ -13,6 +13,7 @@
 #include "Svc/Ccsds/Types/TMTrailerSerializableAc.hpp"
 #include "config/ApidEnumAc.hpp"
 #include "config/FppConstantsAc.hpp"
+#include "fprime-samd/Svc/TmFrameLayout/TmFrameLayout.hpp"
 #include "fprime-samd/Svc/TmFramer/TmFramerComponentAc.hpp"
 #include "samd-config/FramerConfig.hpp"
 
@@ -47,6 +48,15 @@ class TmFramer final : public TmFramerComponentBase {
                                   U32 context           //!< Call context value; meaning chosen by user
                                   ) override;
 
+    //! Handler implementation for bufferPacketIn
+    //!
+    //! Input port that handles downlink packets held in an Fw::Buffer, for packets larger than
+    //! an Fw::ComBuffer. Copies the bytes into the active frame; the caller keeps ownership.
+    //! Returns BUSY, without copying, when both frame buffers are in flight.
+    PacketQueueStatus bufferPacketIn_handler(FwIndexType portNum,  //!< The port number
+                                             Fw::Buffer& data      //!< Packet bytes, leading FwPacketDescriptorType
+                                             ) override;
+
     //! Handler implementation for drvConnected
     //!
     //! Signal from the driver that it is ready
@@ -70,15 +80,21 @@ class TmFramer final : public TmFramerComponentBase {
     //! Flush the active buffer (closing out the TM frame: idle-pad, CRC, send) to the driver
     void flushActiveBuffer();
 
-    //! Append one CCSDS Space Packet (header + ComBuffer payload) to the active buffer.
-    //! Returns the number of bytes written.
-    FwSizeType appendSpacePacket(U8* dest, FwSizeType destCapacity, Fw::ComBuffer& data);
+    //! Add one packet to the active frame, flushing first if it doesn't fit. Shared by
+    //! comPacketQueueIn and bufferPacketIn, which hold a Samd21::CriticalSection around it and
+    //! have checked `size` is at least a FwPacketDescriptorType. Returns BUSY, without copying,
+    //! when no frame buffer is free (both in flight, or the active one full before
+    //! drvConnected); the caller decides whether that is a drop.
+    PacketQueueStatus queuePacket(const U8* data, FwSizeType size);
 
-    //! Peek the leading FwPacketDescriptorType already embedded in a ComBuffer (written by
+    //! Append one CCSDS Space Packet (header + packet bytes) to the active buffer.
+    //! Returns the number of bytes written.
+    FwSizeType appendSpacePacket(U8* dest, FwSizeType destCapacity, const U8* data, FwSizeType size);
+
+    //! Peek the leading FwPacketDescriptorType already embedded in a packet (written by
     //! Fw::ComPacket::serializeBase() -- see Fw::TlmPacket/Fw::LogPacket) and map it to the
-    //! CCSDS APID this framer should assign, WITHOUT mutating `data`'s own read/serialize
-    //! cursor (it is still copied byte-for-byte into the Space Packet afterward).
-    ComCfg::Apid apidForComBuffer(const Fw::ComBuffer& data) const;
+    //! CCSDS APID this framer should assign. The bytes are only read, never modified.
+    ComCfg::Apid apidForPacket(const U8* data, FwSizeType size) const;
 
     //! Look up (and advance) the sequence count for a given APID, claiming a fresh slot in
     //! m_apidSequenceCounts on first sight of that APID. Capacity is
@@ -103,10 +119,6 @@ class TmFramer final : public TmFramerComponentBase {
         FwSizeType dataFieldSize;           //!< Bytes written into the data field so far (after TMHeader)
         BufferState state;                  //!< Current state of buffer
     };
-
-    //! Idle-fill pattern used by Svc::Ccsds::TmFramer for idle Space Packet payload bytes;
-    //! matched here for consistency with stock fprime CCSDS idle packets.
-    static constexpr U8 IDLE_DATA_PATTERN = 0x44;
 
     //! One slot in the per-APID sequence count table. `apid` is INVALID_UNINITIALIZED until
     //! nextApidSequenceCount() claims this slot for a newly-seen APID.

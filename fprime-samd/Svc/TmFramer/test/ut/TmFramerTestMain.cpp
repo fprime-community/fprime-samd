@@ -62,6 +62,46 @@ TEST(OffNominal, ApidTrackingOverflow) {
     tester.testApidTrackingOverflow();
 }
 
+TEST(Nominal, BufferPacketMatchesComPacket) {
+    Samd21::TmFramerTester tester;
+    tester.testBufferPacketMatchesComPacket();
+}
+
+TEST(Nominal, BufferPacketFillsFrame) {
+    Samd21::TmFramerTester tester;
+    tester.testBufferPacketFillsFrame();
+}
+
+TEST(OffNominal, BufferPacketTooLarge) {
+    Samd21::TmFramerTester tester;
+    tester.testBufferPacketTooLarge();
+}
+
+TEST(OffNominal, BufferPacketDeadZone) {
+    Samd21::TmFramerTester tester;
+    tester.testBufferPacketDeadZone();
+}
+
+TEST(OffNominal, BufferPacketBackpressure) {
+    Samd21::TmFramerTester tester;
+    tester.testBufferPacketBackpressure();
+}
+
+TEST(OffNominal, ComPacketTooShort) {
+    Samd21::TmFramerTester tester;
+    tester.testComPacketTooShort();
+}
+
+TEST(OffNominal, BufferPacketTooShort) {
+    Samd21::TmFramerTester tester;
+    tester.testBufferPacketTooShort();
+}
+
+TEST(OffNominal, FullFrameBeforeConnected) {
+    Samd21::TmFramerTester tester(false);
+    tester.testFullFrameBeforeConnected();
+}
+
 int main(int argc, char** argv) {
     ::testing::InitGoogleTest(&argc, argv);
     STest::Random::seed();
