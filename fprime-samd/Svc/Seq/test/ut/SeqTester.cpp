@@ -754,6 +754,149 @@ void SeqTester ::testCancelClearsRunOnError() {
 }
 
 // ----------------------------------------------------------------------
+// SET_ERROR_BEHAVIOR
+// ----------------------------------------------------------------------
+
+void SeqTester ::testSetErrorBehaviorCommandResponds() {
+    REQUIREMENT("SAMD21-SEQ-009");
+    ActionBuilder b;
+    const U8 arg = 0x33;
+    b.addCommand(OPCODE_A, &arg, 1);
+    this->configureWith(b.data(), b.len());
+    this->setNow(0);
+
+    this->clearHistory();
+    this->sendCmd_SET_ERROR_BEHAVIOR(0, 3, Seq_ErrorBehavior::CONTINUE);
+    ASSERT_CMD_RESPONSE_SIZE(1);
+    ASSERT_CMD_RESPONSE(0, Seq::OPCODE_SET_ERROR_BEHAVIOR, 3, Fw::CmdResponse::OK);
+    this->assertDispatchCount(0);
+}
+
+void SeqTester ::testContinueAdvancesPastFailure() {
+    REQUIREMENT("SAMD21-SEQ-009");
+    ActionBuilder b;
+    const U8 a0 = 0xA0, a1 = 0xA1;
+    b.addSetErrorBehavior();
+    b.addCommand(OPCODE_A, &a0, 1);
+    b.addCommand(OPCODE_B, &a1, 1);
+    this->configureWith(b.data(), b.len());
+    this->setNow(0);
+    this->run();
+
+    // The leading SET_ERROR_BEHAVIOR switches this sequence to CONTINUE.
+    this->tick();
+    this->assertDispatchCount(1);
+    this->completeSetErrorBehavior(Seq_ErrorBehavior::CONTINUE);
+
+    // The first real command fails: the failure is still logged...
+    this->tick();
+    this->assertDispatchCount(2);
+    this->assertDispatch(1, OPCODE_A, 5, SET_ERROR_BEHAVIOR_STRIDE);
+    this->respondLast(Fw::CmdResponse::EXECUTION_ERROR);
+    ASSERT_EVENTS_CommandFailed_SIZE(1);
+    ASSERT_EVENTS_CommandFailed(0, OPCODE_A, SET_ERROR_BEHAVIOR_STRIDE, Fw::CmdResponse::EXECUTION_ERROR);
+
+    // ...but the sequence carries on with the following command.
+    this->tick();
+    this->assertDispatchCount(3);
+    this->assertDispatch(2, OPCODE_B, 5, SET_ERROR_BEHAVIOR_STRIDE + 9);
+    this->respondLast(Fw::CmdResponse::OK);
+    ASSERT_EVENTS_FinishedSequence_SIZE(1);
+}
+
+void SeqTester ::testContinueFailureOnLastCommandFinishes() {
+    REQUIREMENT("SAMD21-SEQ-009");
+    ActionBuilder b;
+    const U8 arg = 0x33;
+    b.addSetErrorBehavior();
+    b.addCommand(OPCODE_A, &arg, 1);
+    this->configureWith(b.data(), b.len());
+    this->setNow(0);
+    this->run();
+
+    this->tick();
+    this->completeSetErrorBehavior(Seq_ErrorBehavior::CONTINUE);
+
+    // The final command fails: with CONTINUE the sequence finishes normally.
+    this->tick();
+    this->assertDispatchCount(2);
+    this->respondLast(Fw::CmdResponse::EXECUTION_ERROR);
+    ASSERT_EVENTS_CommandFailed_SIZE(1);
+    ASSERT_EVENTS_FinishedSequence_SIZE(1);
+
+    // The component is idle: further ticks dispatch nothing and a late response
+    // is stray.
+    this->clearHistory();
+    this->tick();
+    this->sched();
+    this->assertDispatchCount(0);
+    this->invoke_to_commandResponseIn(0, OPCODE_A, 0, Fw::CmdResponse::OK);
+    ASSERT_EVENTS_DroppingStrayResponse_SIZE(1);
+}
+
+void SeqTester ::testContinueDoesNotTriggerRunOnError() {
+    REQUIREMENT("SAMD21-SEQ-005");
+    REQUIREMENT("SAMD21-SEQ-009");
+    ActionBuilder b;
+    const U8 arg = 0x33;
+    b.addSetErrorBehavior();
+    b.addCommand(OPCODE_A, &arg, 1);
+    b.addSetErrorBehavior();
+    b.addCommand(OPCODE_B, &arg, 1);
+    this->configureWith(b.data(), b.len());
+    this->setNow(0);
+
+    this->sendCmd_RUN_ON_ERROR(0, 0, SeqNames::SENSORS);
+    this->sendCmd_RUN(0, 1, SeqNames::STARTUP);
+
+    // CONTINUE, then fail OPCODE_A: no recovery, the sequence keeps going.
+    this->tick();
+    this->completeSetErrorBehavior(Seq_ErrorBehavior::CONTINUE);
+    this->tick();
+    this->respondLast(Fw::CmdResponse::EXECUTION_ERROR);
+
+    // Back to ABORT, then fail OPCODE_B: the still-armed recovery is pended.
+    this->tick();
+    this->assertDispatchCount(3);
+    this->completeSetErrorBehavior(Seq_ErrorBehavior::ABORT);
+    this->tick();
+    this->assertDispatchCount(4);
+    this->assertDispatch(3, OPCODE_B, 5, 2 * SET_ERROR_BEHAVIOR_STRIDE + 9);
+    this->respondLast(Fw::CmdResponse::EXECUTION_ERROR);
+    ASSERT_EVENTS_CommandFailed_SIZE(2);
+    ASSERT_EVENTS_FinishedSequence_SIZE(0);
+
+    this->clearHistory();
+    this->tick();
+    ASSERT_EVENTS_StartingSequence_SIZE(1);
+    ASSERT_EVENTS_StartingSequence(0, SeqNames::SENSORS);
+}
+
+void SeqTester ::testErrorBehaviorResetsOnSequenceStart() {
+    REQUIREMENT("SAMD21-SEQ-009");
+    ActionBuilder b;
+    const U8 arg = 0x33;
+    b.addCommand(OPCODE_A, &arg, 1);
+    b.addCommand(OPCODE_B, &arg, 1);
+    this->configureWith(b.data(), b.len());
+    this->setNow(0);
+
+    // CONTINUE is set while idle (e.g. from ground) before the sequence starts.
+    this->sendCmd_SET_ERROR_BEHAVIOR(0, 0, Seq_ErrorBehavior::CONTINUE);
+    this->run();
+
+    // Starting the sequence resets to ABORT, so the first failure aborts.
+    this->tick();
+    this->assertDispatchCount(1);
+    this->respondLast(Fw::CmdResponse::EXECUTION_ERROR);
+    ASSERT_EVENTS_CommandFailed_SIZE(1);
+
+    this->tick();
+    this->sched();
+    this->assertDispatchCount(1);
+}
+
+// ----------------------------------------------------------------------
 // Helper functions
 // ----------------------------------------------------------------------
 
@@ -817,6 +960,13 @@ void SeqTester ::completeWaitUntil(const TimeBase& base, U32 seconds, U32 usecon
     const U32 offset = this->lastDispatchOffset();
     this->sendCmd_WAIT_UNTIL(0, 0, base, seconds, useconds);
     this->invoke_to_commandResponseIn(0, Seq::OPCODE_WAIT_UNTIL, offset, Fw::CmdResponse::OK);
+}
+
+void SeqTester ::completeSetErrorBehavior(Seq_ErrorBehavior::T behavior) {
+    // See completeWaitTicks: simulate the SET_ERROR_BEHAVIOR dispatcher round-trip.
+    const U32 offset = this->lastDispatchOffset();
+    this->sendCmd_SET_ERROR_BEHAVIOR(0, 0, behavior);
+    this->invoke_to_commandResponseIn(0, Seq::OPCODE_SET_ERROR_BEHAVIOR, offset, Fw::CmdResponse::OK);
 }
 
 U32 SeqTester ::lastDispatchOffset() {
@@ -884,6 +1034,14 @@ void SeqTester ::ActionBuilder ::addWaitUntil() {
     // completeWaitUntil().
     const U8 arg[10] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     addCommand(Seq::OPCODE_WAIT_UNTIL, arg, sizeof(arg));
+}
+
+void SeqTester ::ActionBuilder ::addSetErrorBehavior() {
+    // A SET_ERROR_BEHAVIOR command buffer: opcode + a 1-byte ErrorBehavior arg.
+    // The payload is a placeholder -- the test drives the value through
+    // completeSetErrorBehavior().
+    const U8 arg[1] = {0};
+    addCommand(Seq::OPCODE_SET_ERROR_BEHAVIOR, arg, sizeof(arg));
 }
 
 void SeqTester ::ActionBuilder ::addByte(U8 b) {

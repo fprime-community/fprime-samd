@@ -20,12 +20,13 @@ itself.
 | ------------ | --------------------------------------------------------------------------- | ---------- |
 | SAMD21-SEQ-001 | Dispatch the commands of a named sequence in order, one at a time.          | Unit Test  |
 | SAMD21-SEQ-002 | Advance only after the in-flight command's response is `OK`.                | Unit Test  |
-| SAMD21-SEQ-003 | Abort the rest of the sequence when a command fails.                        | Unit Test  |
+| SAMD21-SEQ-003 | Abort the rest of the sequence when a command fails (default behavior).     | Unit Test  |
 | SAMD21-SEQ-004 | `RUN` pends a sequence; it starts once the component is idle.               | Unit Test  |
 | SAMD21-SEQ-005 | `RUN_ON_ERROR` arms a one-shot recovery sequence run on failure.            | Unit Test  |
 | SAMD21-SEQ-006 | `WAIT_TICKS` / `WAIT_UNTIL` block the sequence until their condition holds. | Unit Test  |
 | SAMD21-SEQ-007 | `CANCEL` stops execution and resets the program counter to the start.       | Unit Test  |
 | SAMD21-SEQ-008 | A malformed record is rejected and ends the sequence.                       | Unit Test  |
+| SAMD21-SEQ-009 | `SET_ERROR_BEHAVIOR CONTINUE` makes a failed command advance to the next one instead of aborting; the behavior resets to `ABORT` when a sequence starts. | Unit Test  |
 
 ## 3. Design
 
@@ -33,11 +34,37 @@ itself.
 machine with one command in flight at a time:
 
 - **`activeIn`** starts a pending sequence and dispatches the next command
-  once the previous one's response is `OK`.
+  once the previous one has responded.
 - **`schedIn`** services an active `WAIT_TICKS` / `WAIT_UNTIL` sleep and
   resumes dispatch once it expires.
-- A failing command response aborts the rest of the sequence; a
-  `RUN_ON_ERROR`-armed sequence (if any) is pended in its place.
+- A failing command response always emits `CommandFailed`. What happens next
+  depends on the error behavior (see [3.1](#31-error-behavior)).
+
+### 3.1 Error Behavior
+
+`SET_ERROR_BEHAVIOR` picks what a failed command does:
+
+| Behavior          | On command failure                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| `ABORT` (default) | Stop the sequence. A `RUN_ON_ERROR` sequence (if armed) is pended and then disarmed.  |
+| `CONTINUE`        | Advance to the next command as if it succeeded. `RUN_ON_ERROR` stays armed.           |
+
+The behavior resets to `ABORT` each time a sequence starts. It only applies
+to the rest of the sequence that set it, so a sequence can't leave it set for
+the next one and every sequence (including recovery sequences) starts out
+aborting on failure. Use it inside a sequence to mark a stretch of
+best-effort commands:
+
+```
+R00:00:00 SamdReference.seq.SET_ERROR_BEHAVIOR CONTINUE
+R00:00:00 SamdReference.adc.READ_CHANNEL 0   ; failure tolerated
+R00:00:00 SamdReference.seq.SET_ERROR_BEHAVIOR ABORT
+R00:00:00 SamdReference.adc.READ_CHANNEL 1   ; failure aborts
+```
+
+Sending `SET_ERROR_BEHAVIOR` from ground while a sequence runs changes the
+behavior for the rest of that sequence. Sending it while idle has no effect
+on the next sequence, because starting a sequence resets it.
 
 `WAIT_TICKS` / `WAIT_UNTIL` are ordinary commands dispatched like any other
 record — their handlers just record the wait and reply `OK`, which drives the
@@ -130,6 +157,7 @@ the autocoded topology headers:
 | `CANCEL`       | —                                 | Stop and reset the program counter. Clears pending/armed runs.         |
 | `WAIT_TICKS`   | `n: U32`                          | Block for `n` `schedIn` ticks (`n=0` = resume next tick).              |
 | `WAIT_UNTIL`   | `timeBase`, `seconds`, `useconds` | Block until the FSW clock reaches this time on this base.              |
+| `SET_ERROR_BEHAVIOR` | `behavior: ErrorBehavior`   | `ABORT` or `CONTINUE` on command failure. Resets to `ABORT` when a sequence starts. |
 
 ## 6. Ports
 
