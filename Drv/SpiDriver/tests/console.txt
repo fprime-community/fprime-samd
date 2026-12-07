@@ -1,14 +1,14 @@
 # unit-test console output: Drv/SpiDriver
 
 ==============================================================================
-PASSED  fprime-samd_Drv_SpiDriver_ut_exe  (1.72s)
+PASSED  fprime-samd_Drv_SpiDriver_ut_exe  (2.38s)
 ==============================================================================
-[STest::Random] Generated seed 944965 from system time
+[STest::Random] Generated seed 73251 from system time
 [==========] Running 23 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 10 tests from Nominal
 [ RUN      ] Nominal.ConfigureSoftwareChipSelect
-[       OK ] Nominal.ConfigureSoftwareChipSelect (1 ms)
+[       OK ] Nominal.ConfigureSoftwareChipSelect (2 ms)
 [ RUN      ] Nominal.ConfigureHardwareChipSelect
 [       OK ] Nominal.ConfigureHardwareChipSelect (0 ms)
 [ RUN      ] Nominal.Transaction
@@ -16,9 +16,9 @@ PASSED  fprime-samd_Drv_SpiDriver_ut_exe  (1.72s)
 [ RUN      ] Nominal.HardwareChipSelectTransaction
 [       OK ] Nominal.HardwareChipSelectTransaction (0 ms)
 [ RUN      ] Nominal.CalculateBaud
-[       OK ] Nominal.CalculateBaud (611 ms)
+[       OK ] Nominal.CalculateBaud (663 ms)
 [ RUN      ] Nominal.RandomTransactions
-[       OK ] Nominal.RandomTransactions (15 ms)
+[       OK ] Nominal.RandomTransactions (18 ms)
 [ RUN      ] Nominal.SetBaudRate
 [       OK ] Nominal.SetBaudRate (0 ms)
 [ RUN      ] Nominal.SetBaudRatePort
@@ -27,27 +27,27 @@ PASSED  fprime-samd_Drv_SpiDriver_ut_exe  (1.72s)
 [       OK ] Nominal.SchedIdle (0 ms)
 [ RUN      ] Nominal.SchedRePoll
 [       OK ] Nominal.SchedRePoll (0 ms)
-[----------] 10 tests from Nominal (630 ms total)
+[----------] 10 tests from Nominal (687 ms total)
 
 [----------] 13 tests from OffNominal
 [ RUN      ] OffNominal.Busy
-[       OK ] OffNominal.Busy (149 ms)
+[       OK ] OffNominal.Busy (166 ms)
 [ RUN      ] OffNominal.SameSlotReRequest
-[       OK ] OffNominal.SameSlotReRequest (150 ms)
+[       OK ] OffNominal.SameSlotReRequest (181 ms)
 [ RUN      ] OffNominal.ChipSelectFailure
-[       OK ] OffNominal.ChipSelectFailure (151 ms)
+[       OK ] OffNominal.ChipSelectFailure (342 ms)
 [ RUN      ] OffNominal.DmaBusError
 [       OK ] OffNominal.DmaBusError (0 ms)
 [ RUN      ] OffNominal.ConfigureTwice
-[       OK ] OffNominal.ConfigureTwice (154 ms)
+[       OK ] OffNominal.ConfigureTwice (177 ms)
 [ RUN      ] OffNominal.RequestBeforeConfigure
 [       OK ] OffNominal.RequestBeforeConfigure (0 ms)
 [ RUN      ] OffNominal.SizeMismatch
-[       OK ] OffNominal.SizeMismatch (148 ms)
+[       OK ] OffNominal.SizeMismatch (449 ms)
 [ RUN      ] OffNominal.TransferSizeBounds
-[       OK ] OffNominal.TransferSizeBounds (306 ms)
+[       OK ] OffNominal.TransferSizeBounds (342 ms)
 [ RUN      ] OffNominal.ReceiveOverrun
-[       OK ] OffNominal.ReceiveOverrun (0 ms)
+[       OK ] OffNominal.ReceiveOverrun (1 ms)
 [ RUN      ] OffNominal.ReceiveOverrunAfterTxComplete
 [       OK ] OffNominal.ReceiveOverrunAfterTxComplete (0 ms)
 [ RUN      ] OffNominal.SpuriousInterrupt
@@ -56,9 +56,9 @@ PASSED  fprime-samd_Drv_SpiDriver_ut_exe  (1.72s)
 [       OK ] OffNominal.ReceiveOverrunIdle (0 ms)
 [ RUN      ] OffNominal.UnexpectedDmaReply
 [       OK ] OffNominal.UnexpectedDmaReply (0 ms)
-[----------] 13 tests from OffNominal (1064 ms total)
+[----------] 13 tests from OffNominal (1664 ms total)
 
 [----------] Global test environment tear-down
-[==========] 23 tests from 2 test suites ran. (1695 ms total)
+[==========] 23 tests from 2 test suites ran. (2351 ms total)
 [  PASSED  ] 23 tests.
 

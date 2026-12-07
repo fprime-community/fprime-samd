@@ -1,9 +1,9 @@
 # unit-test console output: Svc/FprimeRouter
 
 ==============================================================================
-PASSED  fprime-samd_Svc_FprimeRouter_ut_exe  (0.04s)
+PASSED  fprime-samd_Svc_FprimeRouter_ut_exe  (0.03s)
 ==============================================================================
-[STest::Random] Generated seed 321521 from system time
+[STest::Random] Generated seed 294048 from system time
 [==========] Running 11 tests from 3 test suites.
 [----------] Global test environment set-up.
 [----------] 6 tests from Nominal
@@ -134,10 +134,10 @@ Random packet types: every buffer is returned exactly once
 ***************************************
 (RQ)       SAMD21-ROUTER-004
 ***************************************
-[       OK ] Random.testRandomRouting (10 ms)
-[----------] 1 test from Random (10 ms total)
+[       OK ] Random.testRandomRouting (8 ms)
+[----------] 1 test from Random (8 ms total)
 
 [----------] Global test environment tear-down
-[==========] 11 tests from 3 test suites ran. (13 ms total)
+[==========] 11 tests from 3 test suites ran. (11 ms total)
 [  PASSED  ] 11 tests.
 

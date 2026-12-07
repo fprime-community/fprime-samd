@@ -32,7 +32,7 @@ pre {
   white-space: pre-wrap; word-break: break-word;
 }
 .empty { color: #57606a; padding: 0.75rem 1rem; border-top: 1px solid #d0d7de; margin: 0; }
-</style></head><body><h1>Unit-test console output &mdash; <code>Drv/UsartDriver</code></h1><div class="meta"><span class="pill passed">passed</span> 1 passed &middot; 1.31s &middot; <a href="../../../index.html">← back to the module list</a> &middot; <a href="console.txt">plain text</a></div><details><summary><span class="pill passed">passed</span><span class="name">fprime-samd_Drv_UsartDriver_ut_exe</span><span class="time">1.31s</span></summary><pre>[STest::Random] Generated seed 580157 from system time
+</style></head><body><h1>Unit-test console output &mdash; <code>Drv/UsartDriver</code></h1><div class="meta"><span class="pill passed">passed</span> 1 passed &middot; 1.95s &middot; <a href="../../../index.html">← back to the module list</a> &middot; <a href="console.txt">plain text</a></div><details><summary><span class="pill passed">passed</span><span class="name">fprime-samd_Drv_UsartDriver_ut_exe</span><span class="time">1.95s</span></summary><pre>[STest::Random] Generated seed 45305 from system time
 [==========] Running 33 tests from 7 test suites.
 [----------] Global test environment set-up.
 [----------] 3 tests from Configure
@@ -45,7 +45,7 @@ configure() programs the SERCOM once and makes no port calls
 ***************************************
 (RQ)       SAMD21-UART-001: The UsartDriver shall configure SERCOM peripherals for USART operation
 ***************************************
-[       OK ] Configure.Nominal (1 ms)
+[       OK ] Configure.Nominal (2 ms)
 [ RUN      ] Configure.AllParameters
 
 ***************************************
@@ -65,8 +65,8 @@ a second configure() asserts
 ***************************************
 (RQ)       SAMD21-UART-001: The UsartDriver shall configure SERCOM peripherals for USART operation (once)
 ***************************************
-[       OK ] Configure.Twice (158 ms)
-[----------] 3 tests from Configure (160 ms total)
+[       OK ] Configure.Twice (350 ms)
+[----------] 3 tests from Configure (353 ms total)
 
 [----------] 6 tests from Start
 [ RUN      ] Start.Nominal
@@ -102,7 +102,7 @@ start() before configure() asserts
 ***************************************
 (RQ)       SAMD21-UART-001: The UsartDriver shall configure SERCOM peripherals for USART operation
 ***************************************
-[       OK ] Start.BeforeConfigure (156 ms)
+[       OK ] Start.BeforeConfigure (165 ms)
 [ RUN      ] Start.Twice
 
 ***************************************
@@ -112,7 +112,7 @@ a second start() asserts rather than re-queueing the RX buffers
 ***************************************
 (RQ)       SAMD21-UART-003: The UsartDriver shall implement double-buffering for continuous RX
 ***************************************
-[       OK ] Start.Twice (150 ms)
+[       OK ] Start.Twice (163 ms)
 [ RUN      ] Start.SchedInBeforeStart
 
 ***************************************
@@ -133,7 +133,7 @@ sendSync works after configure() alone, for early fatal reporting
 (RQ)       SAMD21-UART-006: The UsartDriver shall provide synchronous blocking transmission for early boot diagnostics (usable once configure() returns, before start())
 ***************************************
 [       OK ] Start.SendSyncBeforeStart (0 ms)
-[----------] 6 tests from Start (309 ms total)
+[----------] 6 tests from Start (331 ms total)
 
 [----------] 6 tests from Send
 [ RUN      ] Send.Nominal
@@ -179,20 +179,20 @@ TX DMA bus error asserts (invalid buffer pointer handed to DMA)
 ***************************************
 (RQ)       SAMD21-UART-002: The UsartDriver shall use DMA for transmission (an unrecoverable TX DMA bus error asserts)
 ***************************************
-[       OK ] Send.ChannelError (151 ms)
+[       OK ] Send.ChannelError (169 ms)
 [ RUN      ] Send.BurstCompletions
 
 ***************************************
 (RQ)       SAMD21-UART-005: The UsartDriver shall queue TX requests with asynchronous completion (every queued buffer is returned in order)
 ***************************************
-[       OK ] Send.BurstCompletions (152 ms)
+[       OK ] Send.BurstCompletions (350 ms)
 [ RUN      ] Send.NullBuffers
 
 ***************************************
 (RQ)       SAMD21-UART-005: The UsartDriver shall queue TX requests with asynchronous completion (a null buffer is rejected)
 ***************************************
-[       OK ] Send.NullBuffers (309 ms)
-[----------] 6 tests from Send (615 ms total)
+[       OK ] Send.NullBuffers (540 ms)
+[----------] 6 tests from Send (1063 ms total)
 
 [----------] 1 test from SendSync
 [ RUN      ] SendSync.Nominal
@@ -217,7 +217,7 @@ schedIn with no new bytes forwards nothing downstream
 ***************************************
 (RQ)       SAMD21-UART-004: The UsartDriver shall poll the in-progress RX transfer on each rate group tick (no new bytes yields no signal and no recv)
 ***************************************
-[       OK ] Rx.SchedInNoData (1 ms)
+[       OK ] Rx.SchedInNoData (0 ms)
 [ RUN      ] Rx.SchedInPartial
 
 ***************************************
@@ -287,7 +287,7 @@ RX DMA bus error asserts (invalid buffer pointer handed to DMA)
 ***************************************
 (RQ)       SAMD21-UART-002: The UsartDriver shall use DMA for reception (an unrecoverable RX DMA bus error asserts)
 ***************************************
-[       OK ] Rx.ChannelError (190 ms)
+[       OK ] Rx.ChannelError (166 ms)
 [ RUN      ] Rx.SchedInSkipsWhileRxBusy
 
 ***************************************
@@ -324,7 +324,7 @@ RX DMA bus error asserts (invalid buffer pointer handed to DMA)
 (RQ)       SAMD21-UART-007: The UsartDriver shall continue operating when RX data arrives faster than it is drained, discarding unread data and counting it in telemetry
 ***************************************
 [       OK ] Rx.OverrunOneLap (0 ms)
-[----------] 14 tests from Rx (198 ms total)
+[----------] 14 tests from Rx (173 ms total)
 
 [----------] 2 tests from Unconfigured
 [ RUN      ] Unconfigured.SchedIn
@@ -363,6 +363,6 @@ each SERCOM maps to its matching RX DMA trigger source
 [----------] 1 test from TriggerSource (0 ms total)
 
 [----------] Global test environment tear-down
-[==========] 33 tests from 7 test suites ran. (1285 ms total)
+[==========] 33 tests from 7 test suites ran. (1923 ms total)
 [  PASSED  ] 33 tests.
 </pre></details></body></html>

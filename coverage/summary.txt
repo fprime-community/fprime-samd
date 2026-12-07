@@ -43,7 +43,7 @@ lib/fprime-samd/fprime-samd/Svc/PrmStorage/PrmStorageLayout.hpp
 lib/fprime-samd/fprime-samd/Svc/ProcTime/ProcTime.cpp
                                               12      12   100%
 lib/fprime-samd/fprime-samd/Svc/Seq/Seq.cpp
-                                             149     144    96%   48-50,148,152
+                                             158     153    96%   50-52,162,166
 lib/fprime-samd/fprime-samd/Svc/Seq/Seq.hpp
                                                2       2   100%
 lib/fprime-samd/fprime-samd/Svc/StaticCmdDispatcher/StaticCmdDispatcher.cpp
@@ -65,5 +65,5 @@ lib/fprime-samd/fprime-samd/Svc/Types/PrmRecord.cpp
 lib/fprime-samd/fprime-samd/Svc/Types/PrmRecord.hpp
                                                6       6   100%
 ------------------------------------------------------------------------------
-TOTAL                                       2226    2174    97%
+TOTAL                                       2235    2183    97%
 ------------------------------------------------------------------------------

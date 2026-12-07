@@ -32,7 +32,7 @@ pre {
   white-space: pre-wrap; word-break: break-word;
 }
 .empty { color: #57606a; padding: 0.75rem 1rem; border-top: 1px solid #d0d7de; margin: 0; }
-</style></head><body><h1>Unit-test console output &mdash; <code>Drv/RtcDriver</code></h1><div class="meta"><span class="pill passed">passed</span> 1 passed &middot; 0.72s &middot; <a href="../../../index.html">← back to the module list</a> &middot; <a href="console.txt">plain text</a></div><details><summary><span class="pill passed">passed</span><span class="name">fprime-samd_Drv_RtcDriver_ut_exe</span><span class="time">0.72s</span></summary><pre>[STest::Random] Generated seed 854949 from system time
+</style></head><body><h1>Unit-test console output &mdash; <code>Drv/RtcDriver</code></h1><div class="meta"><span class="pill passed">passed</span> 1 passed &middot; 0.67s &middot; <a href="../../../index.html">← back to the module list</a> &middot; <a href="console.txt">plain text</a></div><details><summary><span class="pill passed">passed</span><span class="name">fprime-samd_Drv_RtcDriver_ut_exe</span><span class="time">0.67s</span></summary><pre>[STest::Random] Generated seed 370201 from system time
 [==========] Running 17 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 10 tests from Nominal
@@ -120,25 +120,25 @@ pre {
 ***************************************
 (RQ)       SAMD21-RTC-001: The RtcDriver shall configure the RTC peripheral for periodic interrupts
 ***************************************
-[       OK ] OffNominal.testConfigureAssertsOnDoubleConfigure (275 ms)
+[       OK ] OffNominal.testConfigureAssertsOnDoubleConfigure (166 ms)
 [ RUN      ] OffNominal.testConfigureAssertsOnInvalidRate
 
 ***************************************
 (RQ)       SAMD21-RTC-002: The RtcDriver shall support configurable interrupt periods (1-128 Hz)
 ***************************************
-[       OK ] OffNominal.testConfigureAssertsOnInvalidRate (138 ms)
+[       OK ] OffNominal.testConfigureAssertsOnInvalidRate (155 ms)
 [ RUN      ] OffNominal.testConfigureAssertsOnInvalidClockSource
 
 ***************************************
 (RQ)       SAMD21-RTC-005: The RtcDriver shall support internal, external, and ULP clock sources
 ***************************************
-[       OK ] OffNominal.testConfigureAssertsOnInvalidClockSource (143 ms)
+[       OK ] OffNominal.testConfigureAssertsOnInvalidClockSource (164 ms)
 [ RUN      ] OffNominal.testEnableAssertsWhenNotConfigured
 
 ***************************************
 (RQ)       SAMD21-RTC-001: The RtcDriver shall configure the RTC peripheral for periodic interrupts
 ***************************************
-[       OK ] OffNominal.testEnableAssertsWhenNotConfigured (142 ms)
+[       OK ] OffNominal.testEnableAssertsWhenNotConfigured (157 ms)
 [ RUN      ] OffNominal.testCycleOverrun
 
 ***************************************
@@ -157,9 +157,9 @@ pre {
 (RQ)       SAMD21-RTC-010: The RtcDriver Os::RawTime implementation shall be monotonic, including across a tick boundary
 ***************************************
 [       OK ] OffNominal.testTimeNowAcrossTick (0 ms)
-[----------] 7 tests from OffNominal (700 ms total)
+[----------] 7 tests from OffNominal (644 ms total)
 
 [----------] Global test environment tear-down
-[==========] 17 tests from 2 test suites ran. (703 ms total)
+[==========] 17 tests from 2 test suites ran. (646 ms total)
 [  PASSED  ] 17 tests.
 </pre></details></body></html>

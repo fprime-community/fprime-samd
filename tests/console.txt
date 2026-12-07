@@ -1,9 +1,9 @@
 # unit-test console output: fprime-community/fprime-samd@main
 
 ==============================================================================
-PASSED  fprime-samd_Drv_AdcDriver_ut_exe  (1.19s)
+PASSED  fprime-samd_Drv_AdcDriver_ut_exe  (1.48s)
 ==============================================================================
-[STest::Random] Generated seed 713877 from system time
+[STest::Random] Generated seed 200739 from system time
 [==========] Running 27 tests from 4 test suites.
 [----------] Global test environment set-up.
 [----------] 7 tests from Configure
@@ -16,7 +16,7 @@ configure() initializes ADC with all parameters and calls sync waits
 ***************************************
 (RQ)       SAMD21-ADC-001: The AdcDriver shall configure the ADC peripheral with configurable voltage reference, resolution, hardware averaging, sampling time, and gain
 ***************************************
-[       OK ] Configure.Configure (3 ms)
+[       OK ] Configure.Configure (0 ms)
 [ RUN      ] Configure.AllReferences
 
 ***************************************
@@ -66,7 +66,7 @@ configure() asserts when averaging (samples > 1) is paired with 8- or 10-bit res
 ***************************************
 (RQ)       SAMD21-ADC-001: The AdcDriver shall reject hardware averaging with a resolution other than 12-bit, since averaged results are always 12-bit
 ***************************************
-[       OK ] Configure.AveragingBadRes (304 ms)
+[       OK ] Configure.AveragingBadRes (329 ms)
 [ RUN      ] Configure.Twice
 
 ***************************************
@@ -76,8 +76,8 @@ configure() asserts when called a second time (singleton)
 ***************************************
 (RQ)       SAMD21-ADC-001: The AdcDriver shall reject a second configure() of the ADC peripheral
 ***************************************
-[       OK ] Configure.Twice (145 ms)
-[----------] 7 tests from Configure (454 ms total)
+[       OK ] Configure.Twice (176 ms)
+[----------] 7 tests from Configure (507 ms total)
 
 [----------] 5 tests from ConfigureChannel
 [ RUN      ] ConfigureChannel.Comprehensive
@@ -99,7 +99,7 @@ configureChannel() binds and converts on the last valid port index
 ***************************************
 (RQ)       SAMD21-ADC-002: The AdcDriver shall bind a readAdc port index to a physical ADC input channel via configureChannel
 ***************************************
-[       OK ] ConfigureChannel.LastPort (1 ms)
+[       OK ] ConfigureChannel.LastPort (0 ms)
 [ RUN      ] ConfigureChannel.BeforeConfigure
 
 ***************************************
@@ -109,7 +109,7 @@ configureChannel() asserts before configure()
 ***************************************
 (RQ)       SAMD21-ADC-002: The AdcDriver shall reject binding a channel before the peripheral is configured
 ***************************************
-[       OK ] ConfigureChannel.BeforeConfigure (151 ms)
+[       OK ] ConfigureChannel.BeforeConfigure (152 ms)
 [ RUN      ] ConfigureChannel.Rebind
 
 ***************************************
@@ -119,7 +119,7 @@ configureChannel() asserts when re-binding an already bound port
 ***************************************
 (RQ)       SAMD21-ADC-002: The AdcDriver shall reject re-binding a port that is already bound
 ***************************************
-[       OK ] ConfigureChannel.Rebind (175 ms)
+[       OK ] ConfigureChannel.Rebind (166 ms)
 [ RUN      ] ConfigureChannel.OutOfRange
 
 ***************************************
@@ -129,8 +129,8 @@ configureChannel() asserts on port indices ADC_CHANNEL_COUNT and -1
 ***************************************
 (RQ)       SAMD21-ADC-002: The AdcDriver shall reject binding a port index outside 0 to ADC_CHANNEL_COUNT-1
 ***************************************
-[       OK ] ConfigureChannel.OutOfRange (329 ms)
-[----------] 5 tests from ConfigureChannel (658 ms total)
+[       OK ] ConfigureChannel.OutOfRange (316 ms)
+[----------] 5 tests from ConfigureChannel (636 ms total)
 
 [----------] 8 tests from Conversion
 [ RUN      ] Conversion.NotConfigured
@@ -297,13 +297,13 @@ handleInterrupt() spurious interrupt with overrun flag clears flags and doesn't 
 [----------] 7 tests from Interrupt (0 ms total)
 
 [----------] Global test environment tear-down
-[==========] 27 tests from 4 test suites ran. (1114 ms total)
+[==========] 27 tests from 4 test suites ran. (1145 ms total)
 [  PASSED  ] 27 tests.
 
 ==============================================================================
-PASSED  fprime-samd_Drv_RtcDriver_ut_exe  (0.72s)
+PASSED  fprime-samd_Drv_RtcDriver_ut_exe  (0.67s)
 ==============================================================================
-[STest::Random] Generated seed 854949 from system time
+[STest::Random] Generated seed 370201 from system time
 [==========] Running 17 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 10 tests from Nominal
@@ -391,25 +391,25 @@ PASSED  fprime-samd_Drv_RtcDriver_ut_exe  (0.72s)
 ***************************************
 (RQ)       SAMD21-RTC-001: The RtcDriver shall configure the RTC peripheral for periodic interrupts
 ***************************************
-[       OK ] OffNominal.testConfigureAssertsOnDoubleConfigure (275 ms)
+[       OK ] OffNominal.testConfigureAssertsOnDoubleConfigure (166 ms)
 [ RUN      ] OffNominal.testConfigureAssertsOnInvalidRate
 
 ***************************************
 (RQ)       SAMD21-RTC-002: The RtcDriver shall support configurable interrupt periods (1-128 Hz)
 ***************************************
-[       OK ] OffNominal.testConfigureAssertsOnInvalidRate (138 ms)
+[       OK ] OffNominal.testConfigureAssertsOnInvalidRate (155 ms)
 [ RUN      ] OffNominal.testConfigureAssertsOnInvalidClockSource
 
 ***************************************
 (RQ)       SAMD21-RTC-005: The RtcDriver shall support internal, external, and ULP clock sources
 ***************************************
-[       OK ] OffNominal.testConfigureAssertsOnInvalidClockSource (143 ms)
+[       OK ] OffNominal.testConfigureAssertsOnInvalidClockSource (164 ms)
 [ RUN      ] OffNominal.testEnableAssertsWhenNotConfigured
 
 ***************************************
 (RQ)       SAMD21-RTC-001: The RtcDriver shall configure the RTC peripheral for periodic interrupts
 ***************************************
-[       OK ] OffNominal.testEnableAssertsWhenNotConfigured (142 ms)
+[       OK ] OffNominal.testEnableAssertsWhenNotConfigured (157 ms)
 [ RUN      ] OffNominal.testCycleOverrun
 
 ***************************************
@@ -428,16 +428,16 @@ PASSED  fprime-samd_Drv_RtcDriver_ut_exe  (0.72s)
 (RQ)       SAMD21-RTC-010: The RtcDriver Os::RawTime implementation shall be monotonic, including across a tick boundary
 ***************************************
 [       OK ] OffNominal.testTimeNowAcrossTick (0 ms)
-[----------] 7 tests from OffNominal (700 ms total)
+[----------] 7 tests from OffNominal (644 ms total)
 
 [----------] Global test environment tear-down
-[==========] 17 tests from 2 test suites ran. (703 ms total)
+[==========] 17 tests from 2 test suites ran. (646 ms total)
 [  PASSED  ] 17 tests.
 
 ==============================================================================
-PASSED  fprime-samd_Drv_UsartDriver_ut_exe  (1.31s)
+PASSED  fprime-samd_Drv_UsartDriver_ut_exe  (1.95s)
 ==============================================================================
-[STest::Random] Generated seed 580157 from system time
+[STest::Random] Generated seed 45305 from system time
 [==========] Running 33 tests from 7 test suites.
 [----------] Global test environment set-up.
 [----------] 3 tests from Configure
@@ -450,7 +450,7 @@ configure() programs the SERCOM once and makes no port calls
 ***************************************
 (RQ)       SAMD21-UART-001: The UsartDriver shall configure SERCOM peripherals for USART operation
 ***************************************
-[       OK ] Configure.Nominal (1 ms)
+[       OK ] Configure.Nominal (2 ms)
 [ RUN      ] Configure.AllParameters
 
 ***************************************
@@ -470,8 +470,8 @@ a second configure() asserts
 ***************************************
 (RQ)       SAMD21-UART-001: The UsartDriver shall configure SERCOM peripherals for USART operation (once)
 ***************************************
-[       OK ] Configure.Twice (158 ms)
-[----------] 3 tests from Configure (160 ms total)
+[       OK ] Configure.Twice (350 ms)
+[----------] 3 tests from Configure (353 ms total)
 
 [----------] 6 tests from Start
 [ RUN      ] Start.Nominal
@@ -507,7 +507,7 @@ start() before configure() asserts
 ***************************************
 (RQ)       SAMD21-UART-001: The UsartDriver shall configure SERCOM peripherals for USART operation
 ***************************************
-[       OK ] Start.BeforeConfigure (156 ms)
+[       OK ] Start.BeforeConfigure (165 ms)
 [ RUN      ] Start.Twice
 
 ***************************************
@@ -517,7 +517,7 @@ a second start() asserts rather than re-queueing the RX buffers
 ***************************************
 (RQ)       SAMD21-UART-003: The UsartDriver shall implement double-buffering for continuous RX
 ***************************************
-[       OK ] Start.Twice (150 ms)
+[       OK ] Start.Twice (163 ms)
 [ RUN      ] Start.SchedInBeforeStart
 
 ***************************************
@@ -538,7 +538,7 @@ sendSync works after configure() alone, for early fatal reporting
 (RQ)       SAMD21-UART-006: The UsartDriver shall provide synchronous blocking transmission for early boot diagnostics (usable once configure() returns, before start())
 ***************************************
 [       OK ] Start.SendSyncBeforeStart (0 ms)
-[----------] 6 tests from Start (309 ms total)
+[----------] 6 tests from Start (331 ms total)
 
 [----------] 6 tests from Send
 [ RUN      ] Send.Nominal
@@ -584,20 +584,20 @@ TX DMA bus error asserts (invalid buffer pointer handed to DMA)
 ***************************************
 (RQ)       SAMD21-UART-002: The UsartDriver shall use DMA for transmission (an unrecoverable TX DMA bus error asserts)
 ***************************************
-[       OK ] Send.ChannelError (151 ms)
+[       OK ] Send.ChannelError (169 ms)
 [ RUN      ] Send.BurstCompletions
 
 ***************************************
 (RQ)       SAMD21-UART-005: The UsartDriver shall queue TX requests with asynchronous completion (every queued buffer is returned in order)
 ***************************************
-[       OK ] Send.BurstCompletions (152 ms)
+[       OK ] Send.BurstCompletions (350 ms)
 [ RUN      ] Send.NullBuffers
 
 ***************************************
 (RQ)       SAMD21-UART-005: The UsartDriver shall queue TX requests with asynchronous completion (a null buffer is rejected)
 ***************************************
-[       OK ] Send.NullBuffers (309 ms)
-[----------] 6 tests from Send (615 ms total)
+[       OK ] Send.NullBuffers (540 ms)
+[----------] 6 tests from Send (1063 ms total)
 
 [----------] 1 test from SendSync
 [ RUN      ] SendSync.Nominal
@@ -622,7 +622,7 @@ schedIn with no new bytes forwards nothing downstream
 ***************************************
 (RQ)       SAMD21-UART-004: The UsartDriver shall poll the in-progress RX transfer on each rate group tick (no new bytes yields no signal and no recv)
 ***************************************
-[       OK ] Rx.SchedInNoData (1 ms)
+[       OK ] Rx.SchedInNoData (0 ms)
 [ RUN      ] Rx.SchedInPartial
 
 ***************************************
@@ -692,7 +692,7 @@ RX DMA bus error asserts (invalid buffer pointer handed to DMA)
 ***************************************
 (RQ)       SAMD21-UART-002: The UsartDriver shall use DMA for reception (an unrecoverable RX DMA bus error asserts)
 ***************************************
-[       OK ] Rx.ChannelError (190 ms)
+[       OK ] Rx.ChannelError (166 ms)
 [ RUN      ] Rx.SchedInSkipsWhileRxBusy
 
 ***************************************
@@ -729,7 +729,7 @@ RX DMA bus error asserts (invalid buffer pointer handed to DMA)
 (RQ)       SAMD21-UART-007: The UsartDriver shall continue operating when RX data arrives faster than it is drained, discarding unread data and counting it in telemetry
 ***************************************
 [       OK ] Rx.OverrunOneLap (0 ms)
-[----------] 14 tests from Rx (198 ms total)
+[----------] 14 tests from Rx (173 ms total)
 
 [----------] 2 tests from Unconfigured
 [ RUN      ] Unconfigured.SchedIn
@@ -768,13 +768,13 @@ each SERCOM maps to its matching RX DMA trigger source
 [----------] 1 test from TriggerSource (0 ms total)
 
 [----------] Global test environment tear-down
-[==========] 33 tests from 7 test suites ran. (1285 ms total)
+[==========] 33 tests from 7 test suites ran. (1923 ms total)
 [  PASSED  ] 33 tests.
 
 ==============================================================================
-PASSED  fprime-samd_Drv_I2cDriver_ut_exe  (0.05s)
+PASSED  fprime-samd_Drv_I2cDriver_ut_exe  (0.08s)
 ==============================================================================
-[STest::Random] Generated seed 892474 from system time
+[STest::Random] Generated seed 998808 from system time
 [==========] Running 40 tests from 10 test suites.
 [----------] Global test environment set-up.
 [----------] 3 tests from Configure
@@ -787,7 +787,7 @@ configure() programs the SERCOM once with the requested parameters
 ***************************************
 (RQ)       SAMD21-I2C-001: The I2cDriver shall configure a SERCOM peripheral for I2C host operation
 ***************************************
-[       OK ] Configure.Nominal (2 ms)
+[       OK ] Configure.Nominal (3 ms)
 [ RUN      ] Configure.AllParameters
 
 ***************************************
@@ -808,7 +808,7 @@ configure() registers the component's ISR trampoline
 (RQ)       SAMD21-I2C-001: The I2cDriver shall configure a SERCOM peripheral for I2C host operation (the driver's ISR trampoline is registered for its SERCOM)
 ***************************************
 [       OK ] Configure.RegistersIsr (0 ms)
-[----------] 3 tests from Configure (3 ms total)
+[----------] 3 tests from Configure (5 ms total)
 
 [----------] 3 tests from Read
 [ RUN      ] Read.Nominal
@@ -845,7 +845,7 @@ read() while busy is rejected with OTHER_ERR
 (RQ)       SAMD21-I2C-005: The I2cDriver shall reject a new request that arrives while a transaction is in progress, returning I2C_OTHER_ERR on the matching completion callback
 ***************************************
 [       OK ] Read.Busy (0 ms)
-[----------] 3 tests from Read (1 ms total)
+[----------] 3 tests from Read (2 ms total)
 
 [----------] 3 tests from Write
 [ RUN      ] Write.Nominal
@@ -871,7 +871,7 @@ TX DMA completion returns the buffer OK and frees the driver
 ***************************************
 (RQ)       SAMD21-I2C-006: The I2cDriver shall deliver every completion callback from the main context (via activeIn), not from interrupt context
 ***************************************
-[       OK ] Write.Completion (0 ms)
+[       OK ] Write.Completion (2 ms)
 [ RUN      ] Write.Busy
 
 ***************************************
@@ -882,7 +882,7 @@ write() while busy is rejected with OTHER_ERR
 (RQ)       SAMD21-I2C-005: The I2cDriver shall reject a new request that arrives while a transaction is in progress, returning I2C_OTHER_ERR on the matching completion callback
 ***************************************
 [       OK ] Write.Busy (0 ms)
-[----------] 3 tests from Write (1 ms total)
+[----------] 3 tests from Write (3 ms total)
 
 [----------] 6 tests from WriteRead
 [ RUN      ] WriteRead.Nominal
@@ -953,7 +953,7 @@ the stale SERCOM interrupt after an inline handoff is a benign no-op, not an ass
 (RQ)       SAMD21-I2C-003: The I2cDriver shall implement writeRead as a repeated START with no intervening STOP (a stale SERCOM interrupt after the inline handoff is a benign no-op)
 ***************************************
 [       OK ] WriteRead.MbAlreadyLatchedSpuriousIsr (0 ms)
-[----------] 6 tests from WriteRead (2 ms total)
+[----------] 6 tests from WriteRead (4 ms total)
 
 [----------] 8 tests from Isr
 [ RUN      ] Isr.ErrorIdleUnexpected
@@ -1015,7 +1015,7 @@ every error STATUS bit maps to its own event and increments the counter
 ***************************************
 (RQ)       SAMD21-I2C-004: The I2cDriver shall report bus errors as events and count them in telemetry
 ***************************************
-[       OK ] Isr.AllErrorFlags (0 ms)
+[       OK ] Isr.AllErrorFlags (1 ms)
 [ RUN      ] Isr.MasterOnBusUnexpected
 
 ***************************************
@@ -1036,7 +1036,7 @@ an error while in WRITE_READ_WRITING_WAIT disables the armed MB interrupt (leak 
 (RQ)       SAMD21-I2C-004: The I2cDriver shall fail the in-flight transaction with the appropriate status and return to service (the error path disables the armed MB interrupt)
 ***************************************
 [       OK ] Isr.ErrorDuringWriteReadWaitDisablesMb (0 ms)
-[----------] 8 tests from Isr (3 ms total)
+[----------] 8 tests from Isr (6 ms total)
 
 [----------] 7 tests from StallWatchdog
 [ RUN      ] StallWatchdog.NoRecoveryBeforeThreshold
@@ -1058,7 +1058,7 @@ a write-read with a lost MB completion is force-recovered after the threshold
 ***************************************
 (RQ)       SAMD21-I2C-007: The I2cDriver shall force-recover a write-read whose completion interrupt is lost, reply to the caller with an error, and return to service
 ***************************************
-[       OK ] StallWatchdog.RecoversWriteRead (0 ms)
+[       OK ] StallWatchdog.RecoversWriteRead (1 ms)
 [ RUN      ] StallWatchdog.RecoversRead
 
 ***************************************
@@ -1088,7 +1088,7 @@ ticks while IDLE never trigger a recovery
 ***************************************
 (RQ)       SAMD21-I2C-007: The I2cDriver shall force-recover only stalled transactions (an IDLE driver is never recovered)
 ***************************************
-[       OK ] StallWatchdog.ResetsWhenIdle (0 ms)
+[       OK ] StallWatchdog.ResetsWhenIdle (1 ms)
 [ RUN      ] StallWatchdog.ResetsOnCompletion
 
 ***************************************
@@ -1109,7 +1109,7 @@ StallRecoveryCount telemetry tracks the number of recoveries
 (RQ)       SAMD21-I2C-007: The I2cDriver shall force-recover a stalled transaction and count the recovery in telemetry
 ***************************************
 [       OK ] StallWatchdog.RecoveryCountTelemetry (0 ms)
-[----------] 7 tests from StallWatchdog (5 ms total)
+[----------] 7 tests from StallWatchdog (7 ms total)
 
 [----------] 3 tests from DmaReply
 [ RUN      ] DmaReply.WrongChannelRead
@@ -1142,7 +1142,7 @@ a DMA reply while IDLE is silently ignored
 (RQ)       SAMD21-I2C-006: The I2cDriver shall deliver completion callbacks only for transactions it has in flight (a DMA reply while IDLE is ignored)
 ***************************************
 [       OK ] DmaReply.IdleIgnored (0 ms)
-[----------] 3 tests from DmaReply (1 ms total)
+[----------] 3 tests from DmaReply (2 ms total)
 
 [----------] 3 tests from Boundary
 [ RUN      ] Boundary.WriteMaxPayload
@@ -1179,7 +1179,7 @@ both phases of a write-read target the max legal 7-bit address 0x7F
 (RQ)       SAMD21-I2C-003: The I2cDriver shall implement writeRead as a repeated START with no intervening STOP (both halves target the same address)
 ***************************************
 [       OK ] Boundary.WriteReadMaxAddress (0 ms)
-[----------] 3 tests from Boundary (1 ms total)
+[----------] 3 tests from Boundary (2 ms total)
 
 [----------] 2 tests from Telemetry
 [ RUN      ] Telemetry.BusStatus
@@ -1202,7 +1202,7 @@ both SB and MB set maps to MASTER_AND_SLAVE_ON_BUS
 (RQ)       SAMD21-I2C-004: The I2cDriver shall report bus state in telemetry
 ***************************************
 [       OK ] Telemetry.DeviceOnBus (0 ms)
-[----------] 2 tests from Telemetry (0 ms total)
+[----------] 2 tests from Telemetry (1 ms total)
 
 [----------] 2 tests from Command
 [ RUN      ] Command.ClearErrors
@@ -1224,22 +1224,22 @@ I2cBusError is throttled, re-armed by a successful transaction or CLEAR_ERRORS
 ***************************************
 (RQ)       SAMD21-I2C-004: The I2cDriver shall report bus errors as events (throttled so a persistent fault cannot flood the event log; re-armed by CLEAR_ERRORS or a successful transaction)
 ***************************************
-[       OK ] Command.BusErrorThrottle (0 ms)
-[----------] 2 tests from Command (1 ms total)
+[       OK ] Command.BusErrorThrottle (1 ms)
+[----------] 2 tests from Command (2 ms total)
 
 [----------] Global test environment tear-down
-[==========] 40 tests from 10 test suites ran. (23 ms total)
+[==========] 40 tests from 10 test suites ran. (39 ms total)
 [  PASSED  ] 40 tests.
 
 ==============================================================================
-PASSED  fprime-samd_Drv_SpiDriver_ut_exe  (1.72s)
+PASSED  fprime-samd_Drv_SpiDriver_ut_exe  (2.38s)
 ==============================================================================
-[STest::Random] Generated seed 944965 from system time
+[STest::Random] Generated seed 73251 from system time
 [==========] Running 23 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 10 tests from Nominal
 [ RUN      ] Nominal.ConfigureSoftwareChipSelect
-[       OK ] Nominal.ConfigureSoftwareChipSelect (1 ms)
+[       OK ] Nominal.ConfigureSoftwareChipSelect (2 ms)
 [ RUN      ] Nominal.ConfigureHardwareChipSelect
 [       OK ] Nominal.ConfigureHardwareChipSelect (0 ms)
 [ RUN      ] Nominal.Transaction
@@ -1247,9 +1247,9 @@ PASSED  fprime-samd_Drv_SpiDriver_ut_exe  (1.72s)
 [ RUN      ] Nominal.HardwareChipSelectTransaction
 [       OK ] Nominal.HardwareChipSelectTransaction (0 ms)
 [ RUN      ] Nominal.CalculateBaud
-[       OK ] Nominal.CalculateBaud (611 ms)
+[       OK ] Nominal.CalculateBaud (663 ms)
 [ RUN      ] Nominal.RandomTransactions
-[       OK ] Nominal.RandomTransactions (15 ms)
+[       OK ] Nominal.RandomTransactions (18 ms)
 [ RUN      ] Nominal.SetBaudRate
 [       OK ] Nominal.SetBaudRate (0 ms)
 [ RUN      ] Nominal.SetBaudRatePort
@@ -1258,27 +1258,27 @@ PASSED  fprime-samd_Drv_SpiDriver_ut_exe  (1.72s)
 [       OK ] Nominal.SchedIdle (0 ms)
 [ RUN      ] Nominal.SchedRePoll
 [       OK ] Nominal.SchedRePoll (0 ms)
-[----------] 10 tests from Nominal (630 ms total)
+[----------] 10 tests from Nominal (687 ms total)
 
 [----------] 13 tests from OffNominal
 [ RUN      ] OffNominal.Busy
-[       OK ] OffNominal.Busy (149 ms)
+[       OK ] OffNominal.Busy (166 ms)
 [ RUN      ] OffNominal.SameSlotReRequest
-[       OK ] OffNominal.SameSlotReRequest (150 ms)
+[       OK ] OffNominal.SameSlotReRequest (181 ms)
 [ RUN      ] OffNominal.ChipSelectFailure
-[       OK ] OffNominal.ChipSelectFailure (151 ms)
+[       OK ] OffNominal.ChipSelectFailure (342 ms)
 [ RUN      ] OffNominal.DmaBusError
 [       OK ] OffNominal.DmaBusError (0 ms)
 [ RUN      ] OffNominal.ConfigureTwice
-[       OK ] OffNominal.ConfigureTwice (154 ms)
+[       OK ] OffNominal.ConfigureTwice (177 ms)
 [ RUN      ] OffNominal.RequestBeforeConfigure
 [       OK ] OffNominal.RequestBeforeConfigure (0 ms)
 [ RUN      ] OffNominal.SizeMismatch
-[       OK ] OffNominal.SizeMismatch (148 ms)
+[       OK ] OffNominal.SizeMismatch (449 ms)
 [ RUN      ] OffNominal.TransferSizeBounds
-[       OK ] OffNominal.TransferSizeBounds (306 ms)
+[       OK ] OffNominal.TransferSizeBounds (342 ms)
 [ RUN      ] OffNominal.ReceiveOverrun
-[       OK ] OffNominal.ReceiveOverrun (0 ms)
+[       OK ] OffNominal.ReceiveOverrun (1 ms)
 [ RUN      ] OffNominal.ReceiveOverrunAfterTxComplete
 [       OK ] OffNominal.ReceiveOverrunAfterTxComplete (0 ms)
 [ RUN      ] OffNominal.SpuriousInterrupt
@@ -1287,16 +1287,16 @@ PASSED  fprime-samd_Drv_SpiDriver_ut_exe  (1.72s)
 [       OK ] OffNominal.ReceiveOverrunIdle (0 ms)
 [ RUN      ] OffNominal.UnexpectedDmaReply
 [       OK ] OffNominal.UnexpectedDmaReply (0 ms)
-[----------] 13 tests from OffNominal (1064 ms total)
+[----------] 13 tests from OffNominal (1664 ms total)
 
 [----------] Global test environment tear-down
-[==========] 23 tests from 2 test suites ran. (1695 ms total)
+[==========] 23 tests from 2 test suites ran. (2351 ms total)
 [  PASSED  ] 23 tests.
 
 ==============================================================================
 PASSED  fprime-samd_Drv_GpioDriver_ut_exe  (0.02s)
 ==============================================================================
-[STest::Random] Generated seed 660359 from system time
+[STest::Random] Generated seed 447794 from system time
 [==========] Running 13 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 7 tests from Nominal
@@ -1392,9 +1392,9 @@ PASSED  fprime-samd_Drv_GpioDriver_ut_exe  (0.02s)
 [  PASSED  ] 13 tests.
 
 ==============================================================================
-PASSED  fprime-samd_Drv_SystemInfo_ut_exe  (0.02s)
+PASSED  fprime-samd_Drv_SystemInfo_ut_exe  (0.03s)
 ==============================================================================
-[STest::Random] Generated seed 680744 from system time
+[STest::Random] Generated seed 471772 from system time
 [==========] Running 6 tests from 1 test suite.
 [----------] Global test environment set-up.
 [----------] 6 tests from Nominal
@@ -1422,16 +1422,16 @@ PASSED  fprime-samd_Drv_SystemInfo_ut_exe  (0.02s)
 [       OK ] Nominal.testResetCommand (0 ms)
 [ RUN      ] Nominal.testResetCommandRepeated
 [       OK ] Nominal.testResetCommandRepeated (0 ms)
-[----------] 6 tests from Nominal (1 ms total)
+[----------] 6 tests from Nominal (2 ms total)
 
 [----------] Global test environment tear-down
 [==========] 6 tests from 1 test suite ran. (2 ms total)
 [  PASSED  ] 6 tests.
 
 ==============================================================================
-PASSED  fprime-samd_Svc_FatalHandler_ut_exe  (0.31s)
+PASSED  fprime-samd_Svc_FatalHandler_ut_exe  (0.35s)
 ==============================================================================
-[STest::Random] Generated seed 704823 from system time
+[STest::Random] Generated seed 501261 from system time
 [==========] Running 12 tests from 3 test suites.
 [----------] Global test environment set-up.
 [----------] 7 tests from Nominal
@@ -1458,7 +1458,7 @@ PASSED  fprime-samd_Svc_FatalHandler_ut_exe  (0.31s)
 ***************************************
 Every argument count from 0 to 6 is carried in the packet
 ***************************************
-[       OK ] Nominal.testReportedArgumentCounts (0 ms)
+[       OK ] Nominal.testReportedArgumentCounts (1 ms)
 [ RUN      ] Nominal.testTimeReadOnce
 
 ***************************************
@@ -1478,7 +1478,7 @@ FatalHandlerHal::reset
 (RQ)       SAMD21-FATAL-008: FatalHandler shall reset the MCU after reporting an assertion
 ***************************************
 [       OK ] Nominal.testTerminateResets (0 ms)
-[----------] 7 tests from Nominal (2 ms total)
+[----------] 7 tests from Nominal (3 ms total)
 
 [----------] 3 tests from OffNominal
 [ RUN      ] OffNominal.testNoInstanceResetsSilently
@@ -1509,17 +1509,17 @@ FatalHandlerHal::reset
 ***************************************
 FW_ASSERT reaches FatalHandler through the link-time hook, which resets before the framework aborts
 ***************************************
-[       OK ] Death.testFwAssertRoutedToHandler (146 ms)
+[       OK ] Death.testFwAssertRoutedToHandler (162 ms)
 [ RUN      ] Death.testFatalReceiveAsserts
 
 ***************************************
 (RQ)       SAMD21-FATAL-009: FatalHandler shall assert when it receives a FATAL event
 ***************************************
-[       OK ] Death.testFatalReceiveAsserts (139 ms)
-[----------] 2 tests from Death (285 ms total)
+[       OK ] Death.testFatalReceiveAsserts (163 ms)
+[----------] 2 tests from Death (326 ms total)
 
 [----------] Global test environment tear-down
-[==========] 12 tests from 3 test suites ran. (289 ms total)
+[==========] 12 tests from 3 test suites ran. (330 ms total)
 [  PASSED  ] 12 tests.
 
 ==============================================================================
@@ -1550,14 +1550,14 @@ PASSED  fprime-samd_Svc_ProcTime_ut_exe  (0.02s)
 (RQ)       SAMD21-PROCTIME-002: ProcTime shall report the time elapsed on the Os::RawTime clock
 ***************************************
 [       OK ] Nominal.testTimeIsMonotonic (0 ms)
-[----------] 3 tests from Nominal (0 ms total)
+[----------] 3 tests from Nominal (1 ms total)
 
 [----------] Global test environment tear-down
 [==========] 3 tests from 1 test suite ran. (1 ms total)
 [  PASSED  ] 3 tests.
 
 ==============================================================================
-PASSED  fprime-samd_Svc_ThinBufferManager_ut_exe  (0.02s)
+PASSED  fprime-samd_Svc_ThinBufferManager_ut_exe  (0.03s)
 ==============================================================================
 [==========] Running 3 tests from 1 test suite.
 [----------] Global test environment set-up.
@@ -1572,16 +1572,16 @@ Returning buffer 2
 [       OK ] Nominal.OneSize (0 ms)
 [ RUN      ] Nominal.MultSize
 [       OK ] Nominal.MultSize (0 ms)
-[----------] 3 tests from Nominal (2 ms total)
+[----------] 3 tests from Nominal (3 ms total)
 
 [----------] Global test environment tear-down
-[==========] 3 tests from 1 test suite ran. (2 ms total)
+[==========] 3 tests from 1 test suite ran. (3 ms total)
 [  PASSED  ] 3 tests.
 
 ==============================================================================
-PASSED  fprime-samd_Svc_PassiveEventManager_ut_exe  (0.05s)
+PASSED  fprime-samd_Svc_PassiveEventManager_ut_exe  (0.09s)
 ==============================================================================
-[STest::Random] Generated seed 60722 from system time
+[STest::Random] Generated seed 904546 from system time
 [==========] Running 9 tests from 3 test suites.
 [----------] Global test environment set-up.
 [----------] 5 tests from Nominal
@@ -1602,7 +1602,7 @@ PASSED  fprime-samd_Svc_PassiveEventManager_ut_exe  (0.05s)
 ***************************************
 (RQ)       SAMD21-PASSIVEEVENTMANAGER-003: PassiveEventManager shall send events whose arguments fit in a com buffer after the log packet header, from no arguments up to FW_COM_BUFFER_MAX_SIZE in total
 ***************************************
-[       OK ] Nominal.testArgumentSizes (3 ms)
+[       OK ] Nominal.testArgumentSizes (6 ms)
 [ RUN      ] Nominal.testFatalAnnounced
 
 ***************************************
@@ -1615,7 +1615,7 @@ PASSED  fprime-samd_Svc_PassiveEventManager_ut_exe  (0.05s)
 (RQ)       SAMD21-PASSIVEEVENTMANAGER-005: PassiveEventManager shall send a FATAL event's packet before announcing it, so the packet is out before the fatal handler takes over
 ***************************************
 [       OK ] Nominal.testFatalPacketBeforeAnnounce (0 ms)
-[----------] 5 tests from Nominal (5 ms total)
+[----------] 5 tests from Nominal (8 ms total)
 
 [----------] 1 test from Random
 [ RUN      ] Random.testRandomEvents
@@ -1623,8 +1623,8 @@ PASSED  fprime-samd_Svc_PassiveEventManager_ut_exe  (0.05s)
 ***************************************
 Random events of random severity and size; every one is sent, only FATALs are announced
 ***************************************
-[       OK ] Random.testRandomEvents (28 ms)
-[----------] 1 test from Random (28 ms total)
+[       OK ] Random.testRandomEvents (54 ms)
+[----------] 1 test from Random (54 ms total)
 
 [----------] 3 tests from OffNominal
 [ RUN      ] OffNominal.testOversizedEventDropped
@@ -1645,16 +1645,16 @@ Random events of random severity and size; every one is sent, only FATALs are an
 (RQ)       SAMD21-PASSIVEEVENTMANAGER-008: PassiveEventManager shall accept events, including FATAL events, with PktSend or FatalAnnounce unconnected
 ***************************************
 [       OK ] OffNominal.testUnconnectedOutputs (0 ms)
-[----------] 3 tests from OffNominal (0 ms total)
+[----------] 3 tests from OffNominal (1 ms total)
 
 [----------] Global test environment tear-down
-[==========] 9 tests from 3 test suites ran. (35 ms total)
+[==========] 9 tests from 3 test suites ran. (65 ms total)
 [  PASSED  ] 9 tests.
 
 ==============================================================================
-PASSED  fprime-samd_Svc_Framer_ut_exe  (0.02s)
+PASSED  fprime-samd_Svc_Framer_ut_exe  (0.04s)
 ==============================================================================
-[STest::Random] Generated seed 111739 from system time
+[STest::Random] Generated seed 999395 from system time
 [==========] Running 12 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 8 tests from Nominal
@@ -1760,14 +1760,14 @@ PASSED  fprime-samd_Svc_Framer_ut_exe  (0.02s)
 [  PASSED  ] 12 tests.
 
 ==============================================================================
-PASSED  fprime-samd_Svc_TmFramer_ut_exe  (0.18s)
+PASSED  fprime-samd_Svc_TmFramer_ut_exe  (0.26s)
 ==============================================================================
-[STest::Random] Generated seed 136694 from system time
+[STest::Random] Generated seed 32333 from system time
 [==========] Running 11 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 8 tests from Nominal
 [ RUN      ] Nominal.NominalFraming
-[       OK ] Nominal.NominalFraming (2 ms)
+[       OK ] Nominal.NominalFraming (1 ms)
 [ RUN      ] Nominal.MultiPacketAccumulation
 [       OK ] Nominal.MultiPacketAccumulation (0 ms)
 [ RUN      ] Nominal.DeadZoneAvoidance
@@ -1781,26 +1781,26 @@ PASSED  fprime-samd_Svc_TmFramer_ut_exe  (0.18s)
 [ RUN      ] Nominal.PerApidSequenceCounts
 [       OK ] Nominal.PerApidSequenceCounts (0 ms)
 [ RUN      ] Nominal.FrameCountWrapAround
-[       OK ] Nominal.FrameCountWrapAround (14 ms)
-[----------] 8 tests from Nominal (18 ms total)
+[       OK ] Nominal.FrameCountWrapAround (13 ms)
+[----------] 8 tests from Nominal (16 ms total)
 
 [----------] 3 tests from OffNominal
 [ RUN      ] OffNominal.Backpressure
 [       OK ] OffNominal.Backpressure (0 ms)
 [ RUN      ] OffNominal.UnexpectedBufferReturn
-[       OK ] OffNominal.UnexpectedBufferReturn (140 ms)
+[       OK ] OffNominal.UnexpectedBufferReturn (221 ms)
 [ RUN      ] OffNominal.ApidTrackingOverflow
 [       OK ] OffNominal.ApidTrackingOverflow (0 ms)
-[----------] 3 tests from OffNominal (141 ms total)
+[----------] 3 tests from OffNominal (222 ms total)
 
 [----------] Global test environment tear-down
-[==========] 11 tests from 2 test suites ran. (160 ms total)
+[==========] 11 tests from 2 test suites ran. (239 ms total)
 [  PASSED  ] 11 tests.
 
 ==============================================================================
-PASSED  fprime-samd_Svc_FprimeRouter_ut_exe  (0.04s)
+PASSED  fprime-samd_Svc_FprimeRouter_ut_exe  (0.03s)
 ==============================================================================
-[STest::Random] Generated seed 321521 from system time
+[STest::Random] Generated seed 294048 from system time
 [==========] Running 11 tests from 3 test suites.
 [----------] Global test environment set-up.
 [----------] 6 tests from Nominal
@@ -1931,17 +1931,17 @@ Random packet types: every buffer is returned exactly once
 ***************************************
 (RQ)       SAMD21-ROUTER-004
 ***************************************
-[       OK ] Random.testRandomRouting (10 ms)
-[----------] 1 test from Random (10 ms total)
+[       OK ] Random.testRandomRouting (8 ms)
+[----------] 1 test from Random (8 ms total)
 
 [----------] Global test environment tear-down
-[==========] 11 tests from 3 test suites ran. (13 ms total)
+[==========] 11 tests from 3 test suites ran. (11 ms total)
 [  PASSED  ] 11 tests.
 
 ==============================================================================
-PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (0.82s)
+PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (1.27s)
 ==============================================================================
-[STest::Random] Generated seed 356848 from system time
+[STest::Random] Generated seed 329647 from system time
 [==========] Running 12 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 9 tests from Nominal
@@ -1956,7 +1956,7 @@ PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (0.82s)
 ***************************************
 (RQ)       SAMD21-RGDRIVER-001
 ***************************************
-[       OK ] Nominal.testOffsets (0 ms)
+[       OK ] Nominal.testOffsets (1 ms)
 [ RUN      ] Nominal.testZeroDivisorDisabled
 
 ***************************************
@@ -2003,7 +2003,7 @@ PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (0.82s)
 (RQ)       SAMD21-RGDRIVER-006
 ***************************************
 [       OK ] Nominal.testLargeCommonDivisors (0 ms)
-[----------] 9 tests from Nominal (29 ms total)
+[----------] 9 tests from Nominal (31 ms total)
 
 [----------] 3 tests from OffNominal
 [ RUN      ] OffNominal.testNotConfiguredAsserts
@@ -2011,29 +2011,29 @@ PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (0.82s)
 ***************************************
 (RQ)       SAMD21-RGDRIVER-006
 ***************************************
-[       OK ] OffNominal.testNotConfiguredAsserts (151 ms)
+[       OK ] OffNominal.testNotConfiguredAsserts (177 ms)
 [ RUN      ] OffNominal.testOffsetNotBelowDivisorAsserts
 
 ***************************************
 (RQ)       SAMD21-RGDRIVER-006
 ***************************************
-[       OK ] OffNominal.testOffsetNotBelowDivisorAsserts (459 ms)
+[       OK ] OffNominal.testOffsetNotBelowDivisorAsserts (869 ms)
 [ RUN      ] OffNominal.testRolloverOverflowAsserts
 
 ***************************************
 (RQ)       SAMD21-RGDRIVER-006
 ***************************************
-[       OK ] OffNominal.testRolloverOverflowAsserts (152 ms)
-[----------] 3 tests from OffNominal (763 ms total)
+[       OK ] OffNominal.testRolloverOverflowAsserts (161 ms)
+[----------] 3 tests from OffNominal (1209 ms total)
 
 [----------] Global test environment tear-down
-[==========] 12 tests from 2 test suites ran. (793 ms total)
+[==========] 12 tests from 2 test suites ran. (1240 ms total)
 [  PASSED  ] 12 tests.
 
 ==============================================================================
-PASSED  fprime-samd_Svc_PassiveCycler_ut_exe  (0.03s)
+PASSED  fprime-samd_Svc_PassiveCycler_ut_exe  (0.04s)
 ==============================================================================
-[STest::Random] Generated seed 170201 from system time
+[STest::Random] Generated seed 591140 from system time
 [==========] Running 6 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 5 tests from Nominal
@@ -2076,7 +2076,7 @@ PASSED  fprime-samd_Svc_PassiveCycler_ut_exe  (0.03s)
 ***************************************
 (RQ)       SAMD21-PASSIVECYCLER-003: Every connected consumer shall be called on every pass, including after an earlier consumer in the same pass returned true
 ***************************************
-[       OK ] Nominal.testRandomWork (6 ms)
+[       OK ] Nominal.testRandomWork (12 ms)
 [ RUN      ] Nominal.testUnconnectedPorts
 
 ***************************************
@@ -2086,8 +2086,8 @@ PASSED  fprime-samd_Svc_PassiveCycler_ut_exe  (0.03s)
 ***************************************
 (RQ)       SAMD21-PASSIVECYCLER-004: cycle() shall skip unconnected cycleOut ports, and shall return without calling anything when no port is connected
 ***************************************
-[       OK ] Nominal.testUnconnectedPorts (2 ms)
-[----------] 5 tests from Nominal (10 ms total)
+[       OK ] Nominal.testUnconnectedPorts (5 ms)
+[----------] 5 tests from Nominal (18 ms total)
 
 [----------] 1 test from OffNominal
 [ RUN      ] OffNominal.testNoPortsConnected
@@ -2099,13 +2099,13 @@ PASSED  fprime-samd_Svc_PassiveCycler_ut_exe  (0.03s)
 [----------] 1 test from OffNominal (0 ms total)
 
 [----------] Global test environment tear-down
-[==========] 6 tests from 2 test suites ran. (10 ms total)
+[==========] 6 tests from 2 test suites ran. (18 ms total)
 [  PASSED  ] 6 tests.
 
 ==============================================================================
 PASSED  fprime-samd_Svc_SyncFramer_ut_exe  (0.03s)
 ==============================================================================
-[STest::Random] Generated seed 199546 from system time
+[STest::Random] Generated seed 632262 from system time
 [==========] Running 7 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 6 tests from Nominal
@@ -2130,7 +2130,7 @@ Frame bytes match an independently computed frame (CRC-32/IEEE 802.3, as zlib.cr
 ***************************************
 (RQ)       SAMD21-SYNCFRAMER-002: Frames sent by SyncFramer shall be accepted by the F Prime frame detector used to deframe the stream on the ground
 ***************************************
-[       OK ] Nominal.testGroundDeframes (2 ms)
+[       OK ] Nominal.testGroundDeframes (3 ms)
 [ RUN      ] Nominal.testPacketSizes
 
 ***************************************
@@ -2149,7 +2149,7 @@ Frame bytes match an independently computed frame (CRC-32/IEEE 802.3, as zlib.cr
 (RQ)       SAMD21-SYNCFRAMER-006: SyncFramer shall frame packets without waiting for drvConnected, and drvConnected shall have no effect
 ***************************************
 [       OK ] Nominal.testDrvConnectedNoOp (0 ms)
-[----------] 6 tests from Nominal (5 ms total)
+[----------] 6 tests from Nominal (7 ms total)
 
 [----------] 1 test from OffNominal
 [ RUN      ] OffNominal.testDriverErrorIgnored
@@ -2161,14 +2161,14 @@ Frame bytes match an independently computed frame (CRC-32/IEEE 802.3, as zlib.cr
 [----------] 1 test from OffNominal (0 ms total)
 
 [----------] Global test environment tear-down
-[==========] 7 tests from 2 test suites ran. (5 ms total)
+[==========] 7 tests from 2 test suites ran. (8 ms total)
 [  PASSED  ] 7 tests.
 
 ==============================================================================
 PASSED  fprime-samd_Svc_Seq_ut_exe  (0.05s)
 ==============================================================================
-[STest::Random] Generated seed 231783 from system time
-[==========] Running 27 tests from 5 test suites.
+[STest::Random] Generated seed 664971 from system time
+[==========] Running 32 tests from 6 test suites.
 [----------] Global test environment set-up.
 [----------] 10 tests from SequenceExecution
 [ RUN      ] SequenceExecution.GenericSequence
@@ -2271,7 +2271,7 @@ A command truncated within the cmdSize field emits InvalidSequence.
 (RQ)       SAMD21-SEQ-008
 ***************************************
 [       OK ] SequenceExecution.TruncatedCmdSizeFails (0 ms)
-[----------] 10 tests from SequenceExecution (8 ms total)
+[----------] 10 tests from SequenceExecution (9 ms total)
 
 [----------] 3 tests from WaitTicks
 [ RUN      ] WaitTicks.ZeroResumesNextTick
@@ -2304,7 +2304,7 @@ A WAIT_TICKS at the end of a sequence finishes cleanly without a spurious Invali
 (RQ)       SAMD21-SEQ-006
 ***************************************
 [       OK ] WaitTicks.AtEndOfSequence (0 ms)
-[----------] 3 tests from WaitTicks (2 ms total)
+[----------] 3 tests from WaitTicks (1 ms total)
 
 [----------] 4 tests from WaitUntil
 [ RUN      ] WaitUntil.SleepsUntilTime
@@ -2390,7 +2390,7 @@ The armed recovery is one-shot: a second failure does not re-trigger it.
 (RQ)       SAMD21-SEQ-005
 ***************************************
 [       OK ] RunOnError.IsOneShot (0 ms)
-[----------] 4 tests from RunOnError (2 ms total)
+[----------] 4 tests from RunOnError (3 ms total)
 
 [----------] 6 tests from Cancel
 [ RUN      ] Cancel.WhileSleeping
@@ -2453,11 +2453,68 @@ CANCEL clears an armed RUN_ON_ERROR recovery table.
 (RQ)       SAMD21-SEQ-007
 ***************************************
 [       OK ] Cancel.ClearsRunOnError (0 ms)
-[----------] 6 tests from Cancel (4 ms total)
+[----------] 6 tests from Cancel (5 ms total)
+
+[----------] 5 tests from ErrorBehavior
+[ RUN      ] ErrorBehavior.SetCommandResponds
+
+***************************************
+SET_ERROR_BEHAVIOR from ground is accepted with an OK response.
+***************************************
+
+***************************************
+(RQ)       SAMD21-SEQ-009
+***************************************
+[       OK ] ErrorBehavior.SetCommandResponds (0 ms)
+[ RUN      ] ErrorBehavior.ContinueAdvancesPastFailure
+
+***************************************
+With CONTINUE, a failed command is logged and the next command dispatches.
+***************************************
+
+***************************************
+(RQ)       SAMD21-SEQ-009
+***************************************
+[       OK ] ErrorBehavior.ContinueAdvancesPastFailure (0 ms)
+[ RUN      ] ErrorBehavior.ContinueFailureOnLastCommandFinishes
+
+***************************************
+With CONTINUE, a failure on the last command finishes the sequence.
+***************************************
+
+***************************************
+(RQ)       SAMD21-SEQ-009
+***************************************
+[       OK ] ErrorBehavior.ContinueFailureOnLastCommandFinishes (0 ms)
+[ RUN      ] ErrorBehavior.ContinueDoesNotTriggerRunOnError
+
+***************************************
+With CONTINUE, a failure leaves RUN_ON_ERROR armed; once ABORT is restored, the next failure triggers it.
+***************************************
+
+***************************************
+(RQ)       SAMD21-SEQ-005
+***************************************
+
+***************************************
+(RQ)       SAMD21-SEQ-009
+***************************************
+[       OK ] ErrorBehavior.ContinueDoesNotTriggerRunOnError (0 ms)
+[ RUN      ] ErrorBehavior.ResetsOnSequenceStart
+
+***************************************
+The error behavior resets to ABORT when a new sequence starts.
+***************************************
+
+***************************************
+(RQ)       SAMD21-SEQ-009
+***************************************
+[       OK ] ErrorBehavior.ResetsOnSequenceStart (0 ms)
+[----------] 5 tests from ErrorBehavior (4 ms total)
 
 [----------] Global test environment tear-down
-[==========] 27 tests from 5 test suites ran. (21 ms total)
-[  PASSED  ] 27 tests.
+[==========] 32 tests from 6 test suites ran. (28 ms total)
+[  PASSED  ] 32 tests.
 
 ==============================================================================
 PASSED  fprime-samd_Svc_StaticTlmPacketizer_ut_exe  (0.03s)
@@ -2555,10 +2612,10 @@ a pktSendIn call sends the packet whose id is the port number
 a packet goes to every connected pktSendOut index, and an unconnected index is skipped
 ***************************************
 [       OK ] StaticTlmPacketizerTest.FanOut (0 ms)
-[----------] 9 tests from StaticTlmPacketizerTest (1 ms total)
+[----------] 9 tests from StaticTlmPacketizerTest (2 ms total)
 
 [----------] Global test environment tear-down
-[==========] 9 tests from 1 test suite ran. (2 ms total)
+[==========] 9 tests from 1 test suite ran. (3 ms total)
 [  PASSED  ] 9 tests.
 
 ==============================================================================
@@ -2576,7 +2633,7 @@ PASSED  fprime-samd_Svc_StaticCmdDispatcher_ut_exe  (0.03s)
 ***************************************
 an opcode reaches the instance whose base id it was generated from
 ***************************************
-[       OK ] StaticCmdDispatcherTest.RoutesEachInstanceByBaseId (1 ms)
+[       OK ] StaticCmdDispatcherTest.RoutesEachInstanceByBaseId (0 ms)
 [ RUN      ] StaticCmdDispatcherTest.RoutesOwnCommands
 
 ***************************************
@@ -2707,16 +2764,16 @@ SET_EVENT_EMISSION silences dispatch/completion events for one sequence port
 SET_EVENT_EMISSION on a port past the sequence ports fails EXECUTION_ERROR
 ***************************************
 [       OK ] StaticCmdDispatcherTest.EventEmissionPortOutOfRange (0 ms)
-[----------] 14 tests from StaticCmdDispatcherTest (4 ms total)
+[----------] 14 tests from StaticCmdDispatcherTest (2 ms total)
 
 [----------] Global test environment tear-down
-[==========] 14 tests from 1 test suite ran. (6 ms total)
+[==========] 14 tests from 1 test suite ran. (3 ms total)
 [  PASSED  ] 14 tests.
 
 ==============================================================================
-PASSED  fprime-samd_Svc_StaticPrmDb_ut_exe  (0.04s)
+PASSED  fprime-samd_Svc_StaticPrmDb_ut_exe  (0.05s)
 ==============================================================================
-[STest::Random] Generated seed 338737 from system time
+[STest::Random] Generated seed 787373 from system time
 [==========] Running 19 tests from 3 test suites.
 [----------] Global test environment set-up.
 [----------] 1 test from Params
@@ -2729,8 +2786,8 @@ PASSED  fprime-samd_Svc_StaticPrmDb_ut_exe  (0.04s)
 ***************************************
 parameters set through setPrm read back VALID, others INVALID
 ***************************************
-[       OK ] Params.SetGet (1 ms)
-[----------] 1 test from Params (1 ms total)
+[       OK ] Params.SetGet (2 ms)
+[----------] 1 test from Params (2 ms total)
 
 [----------] 10 tests from Store
 [ RUN      ] Store.SaveLoad
@@ -2784,7 +2841,7 @@ records of an older dictionary load in any slot order, unknown records are skipp
 ***************************************
 a MERGE load fills in invalid parameters without overwriting valid ones
 ***************************************
-[       OK ] Store.Merge (1 ms)
+[       OK ] Store.Merge (0 ms)
 [ RUN      ] Store.InterruptedSave
 
 ***************************************
@@ -2798,7 +2855,7 @@ a MERGE load fills in invalid parameters without overwriting valid ones
 ***************************************
 a save interrupted at any record loads each parameter whole from one save, or invalid
 ***************************************
-[       OK ] Store.InterruptedSave (5 ms)
+[       OK ] Store.InterruptedSave (7 ms)
 [ RUN      ] Store.MergeMixedSaves
 
 ***************************************
@@ -2812,7 +2869,7 @@ a save interrupted at any record loads each parameter whole from one save, or in
 ***************************************
 a MERGE never completes a parameter with segments of another save
 ***************************************
-[       OK ] Store.MergeMixedSaves (0 ms)
+[       OK ] Store.MergeMixedSaves (1 ms)
 [ RUN      ] Store.StaleDuplicate
 
 ***************************************
@@ -2864,8 +2921,8 @@ an erased store loads with every parameter invalid
 ***************************************
 split and check-only segments, the largest parameter and a full store round-trip
 ***************************************
-[       OK ] Store.BoundaryLayout (5 ms)
-[----------] 10 tests from Store (17 ms total)
+[       OK ] Store.BoundaryLayout (7 ms)
+[----------] 10 tests from Store (21 ms total)
 
 [----------] 8 tests from Storage
 [ RUN      ] Storage.ReadFailure
@@ -2956,16 +3013,16 @@ a command sent from the response of the last one starts after it, one transfer a
 without storage connected, SAVE and LOAD fail with an event
 ***************************************
 [       OK ] Storage.NoStorage (0 ms)
-[----------] 8 tests from Storage (3 ms total)
+[----------] 8 tests from Storage (4 ms total)
 
 [----------] Global test environment tear-down
-[==========] 19 tests from 3 test suites ran. (22 ms total)
+[==========] 19 tests from 3 test suites ran. (28 ms total)
 [  PASSED  ] 19 tests.
 
 ==============================================================================
 PASSED  fprime-samd_Svc_PrmStorage_ut_exe  (0.03s)
 ==============================================================================
-[STest::Random] Generated seed 382216 from system time
+[STest::Random] Generated seed 841226 from system time
 [==========] Running 15 tests from 3 test suites.
 [----------] Global test environment set-up.
 [----------] 4 tests from Transfer
@@ -2986,7 +3043,7 @@ PASSED  fprime-samd_Svc_PrmStorage_ut_exe  (0.03s)
 ***************************************
 a save writes the image verbatim to bank 0, selected at boot, in MaxTransfer chunks
 ***************************************
-[       OK ] Transfer.Save (2 ms)
+[       OK ] Transfer.Save (1 ms)
 [ RUN      ] Transfer.Load
 
 ***************************************
@@ -3021,7 +3078,7 @@ a transfer lands at its offset within the selected bank
 a failed chunk ends the transfer with OTHER_ERROR and reports where it failed
 ***************************************
 [       OK ] Transfer.StorageFailure (0 ms)
-[----------] 4 tests from Transfer (4 ms total)
+[----------] 4 tests from Transfer (3 ms total)
 
 [----------] 5 tests from Bank
 [ RUN      ] Bank.Select
@@ -3047,7 +3104,7 @@ SELECT_BANK moves the following transfers to the other bank
 ***************************************
 NUM_BANKS banks of one store each are packed back to back from BASE_OFFSET
 ***************************************
-[       OK ] Bank.Layout (1 ms)
+[       OK ] Bank.Layout (0 ms)
 [ RUN      ] Bank.SelectInvalid
 
 ***************************************
@@ -3082,7 +3139,7 @@ SELECT_BANK during a transfer is rejected BUSY and the transfer keeps its bank
 SELECT_BANK while a request waits for a retry is rejected BUSY
 ***************************************
 [       OK ] Bank.SelectDuringRetry (0 ms)
-[----------] 5 tests from Bank (3 ms total)
+[----------] 5 tests from Bank (2 ms total)
 
 [----------] 6 tests from Fram
 [ RUN      ] Fram.BusyRetry
@@ -3152,6 +3209,6 @@ a load started from the return of a save runs as a transfer of its own
 [----------] 6 tests from Fram (2 ms total)
 
 [----------] Global test environment tear-down
-[==========] 15 tests from 3 test suites ran. (10 ms total)
+[==========] 15 tests from 3 test suites ran. (8 ms total)
 [  PASSED  ] 15 tests.
 

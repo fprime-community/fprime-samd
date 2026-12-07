@@ -32,8 +32,8 @@ pre {
   white-space: pre-wrap; word-break: break-word;
 }
 .empty { color: #57606a; padding: 0.75rem 1rem; border-top: 1px solid #d0d7de; margin: 0; }
-</style></head><body><h1>Unit-test console output &mdash; <code>Svc/Seq</code></h1><div class="meta"><span class="pill passed">passed</span> 1 passed &middot; 0.05s &middot; <a href="../../../index.html">← back to the module list</a> &middot; <a href="console.txt">plain text</a></div><details><summary><span class="pill passed">passed</span><span class="name">fprime-samd_Svc_Seq_ut_exe</span><span class="time">0.05s</span></summary><pre>[STest::Random] Generated seed 231783 from system time
-[==========] Running 27 tests from 5 test suites.
+</style></head><body><h1>Unit-test console output &mdash; <code>Svc/Seq</code></h1><div class="meta"><span class="pill passed">passed</span> 1 passed &middot; 0.05s &middot; <a href="../../../index.html">← back to the module list</a> &middot; <a href="console.txt">plain text</a></div><details><summary><span class="pill passed">passed</span><span class="name">fprime-samd_Svc_Seq_ut_exe</span><span class="time">0.05s</span></summary><pre>[STest::Random] Generated seed 664971 from system time
+[==========] Running 32 tests from 6 test suites.
 [----------] Global test environment set-up.
 [----------] 10 tests from SequenceExecution
 [ RUN      ] SequenceExecution.GenericSequence
@@ -136,7 +136,7 @@ A command truncated within the cmdSize field emits InvalidSequence.
 (RQ)       SAMD21-SEQ-008
 ***************************************
 [       OK ] SequenceExecution.TruncatedCmdSizeFails (0 ms)
-[----------] 10 tests from SequenceExecution (8 ms total)
+[----------] 10 tests from SequenceExecution (9 ms total)
 
 [----------] 3 tests from WaitTicks
 [ RUN      ] WaitTicks.ZeroResumesNextTick
@@ -169,7 +169,7 @@ A WAIT_TICKS at the end of a sequence finishes cleanly without a spurious Invali
 (RQ)       SAMD21-SEQ-006
 ***************************************
 [       OK ] WaitTicks.AtEndOfSequence (0 ms)
-[----------] 3 tests from WaitTicks (2 ms total)
+[----------] 3 tests from WaitTicks (1 ms total)
 
 [----------] 4 tests from WaitUntil
 [ RUN      ] WaitUntil.SleepsUntilTime
@@ -255,7 +255,7 @@ The armed recovery is one-shot: a second failure does not re-trigger it.
 (RQ)       SAMD21-SEQ-005
 ***************************************
 [       OK ] RunOnError.IsOneShot (0 ms)
-[----------] 4 tests from RunOnError (2 ms total)
+[----------] 4 tests from RunOnError (3 ms total)
 
 [----------] 6 tests from Cancel
 [ RUN      ] Cancel.WhileSleeping
@@ -318,9 +318,66 @@ CANCEL clears an armed RUN_ON_ERROR recovery table.
 (RQ)       SAMD21-SEQ-007
 ***************************************
 [       OK ] Cancel.ClearsRunOnError (0 ms)
-[----------] 6 tests from Cancel (4 ms total)
+[----------] 6 tests from Cancel (5 ms total)
+
+[----------] 5 tests from ErrorBehavior
+[ RUN      ] ErrorBehavior.SetCommandResponds
+
+***************************************
+SET_ERROR_BEHAVIOR from ground is accepted with an OK response.
+***************************************
+
+***************************************
+(RQ)       SAMD21-SEQ-009
+***************************************
+[       OK ] ErrorBehavior.SetCommandResponds (0 ms)
+[ RUN      ] ErrorBehavior.ContinueAdvancesPastFailure
+
+***************************************
+With CONTINUE, a failed command is logged and the next command dispatches.
+***************************************
+
+***************************************
+(RQ)       SAMD21-SEQ-009
+***************************************
+[       OK ] ErrorBehavior.ContinueAdvancesPastFailure (0 ms)
+[ RUN      ] ErrorBehavior.ContinueFailureOnLastCommandFinishes
+
+***************************************
+With CONTINUE, a failure on the last command finishes the sequence.
+***************************************
+
+***************************************
+(RQ)       SAMD21-SEQ-009
+***************************************
+[       OK ] ErrorBehavior.ContinueFailureOnLastCommandFinishes (0 ms)
+[ RUN      ] ErrorBehavior.ContinueDoesNotTriggerRunOnError
+
+***************************************
+With CONTINUE, a failure leaves RUN_ON_ERROR armed; once ABORT is restored, the next failure triggers it.
+***************************************
+
+***************************************
+(RQ)       SAMD21-SEQ-005
+***************************************
+
+***************************************
+(RQ)       SAMD21-SEQ-009
+***************************************
+[       OK ] ErrorBehavior.ContinueDoesNotTriggerRunOnError (0 ms)
+[ RUN      ] ErrorBehavior.ResetsOnSequenceStart
+
+***************************************
+The error behavior resets to ABORT when a new sequence starts.
+***************************************
+
+***************************************
+(RQ)       SAMD21-SEQ-009
+***************************************
+[       OK ] ErrorBehavior.ResetsOnSequenceStart (0 ms)
+[----------] 5 tests from ErrorBehavior (4 ms total)
 
 [----------] Global test environment tear-down
-[==========] 27 tests from 5 test suites ran. (21 ms total)
-[  PASSED  ] 27 tests.
+[==========] 32 tests from 6 test suites ran. (28 ms total)
+[  PASSED  ] 32 tests.
 </pre></details></body></html>
