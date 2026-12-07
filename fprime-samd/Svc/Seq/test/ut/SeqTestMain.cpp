@@ -170,6 +170,37 @@ TEST(Cancel, ClearsRunOnError) {
     tester.testCancelClearsRunOnError();
 }
 
+TEST(ErrorBehavior, SetCommandResponds) {
+    COMMENT("SET_ERROR_BEHAVIOR from ground is accepted with an OK response.");
+    Samd21::SeqTester tester;
+    tester.testSetErrorBehaviorCommandResponds();
+}
+
+TEST(ErrorBehavior, ContinueAdvancesPastFailure) {
+    COMMENT("With CONTINUE, a failed command is logged and the next command dispatches.");
+    Samd21::SeqTester tester;
+    tester.testContinueAdvancesPastFailure();
+}
+
+TEST(ErrorBehavior, ContinueFailureOnLastCommandFinishes) {
+    COMMENT("With CONTINUE, a failure on the last command finishes the sequence.");
+    Samd21::SeqTester tester;
+    tester.testContinueFailureOnLastCommandFinishes();
+}
+
+TEST(ErrorBehavior, ContinueDoesNotTriggerRunOnError) {
+    COMMENT(
+        "With CONTINUE, a failure leaves RUN_ON_ERROR armed; once ABORT is restored, the next failure triggers it.");
+    Samd21::SeqTester tester;
+    tester.testContinueDoesNotTriggerRunOnError();
+}
+
+TEST(ErrorBehavior, ResetsOnSequenceStart) {
+    COMMENT("The error behavior resets to ABORT when a new sequence starts.");
+    Samd21::SeqTester tester;
+    tester.testErrorBehaviorResetsOnSequenceStart();
+}
+
 int main(int argc, char** argv) {
     ::testing::InitGoogleTest(&argc, argv);
     STest::Random::seed();

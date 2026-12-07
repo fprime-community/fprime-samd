@@ -36,6 +36,10 @@ class SeqTester final : public SeqGTestBase {
     static const U32 WAIT_TICKS_STRIDE = 4 + 4 + 4;   //!< 12 bytes
     static const U32 WAIT_UNTIL_STRIDE = 4 + 4 + 10;  //!< 18 bytes
 
+    // On-wire size of a SET_ERROR_BEHAVIOR command: cmdSize field (4) + opcode
+    // (4) + one U8 ErrorBehavior arg.
+    static const U32 SET_ERROR_BEHAVIOR_STRIDE = 4 + 4 + 1;  //!< 9 bytes
+
   public:
     // ----------------------------------------------------------------------
     // Construction and destruction
@@ -155,6 +159,24 @@ class SeqTester final : public SeqGTestBase {
     //! CANCEL clears an armed RUN_ON_ERROR recovery table.
     void testCancelClearsRunOnError();
 
+    // -- SET_ERROR_BEHAVIOR -----------------------------------------------
+
+    //! SET_ERROR_BEHAVIOR from ground is accepted with an OK response.
+    void testSetErrorBehaviorCommandResponds();
+
+    //! With CONTINUE, a failed command is logged and the next command dispatches.
+    void testContinueAdvancesPastFailure();
+
+    //! With CONTINUE, a failure on the last command finishes the sequence.
+    void testContinueFailureOnLastCommandFinishes();
+
+    //! With CONTINUE, a failure does not trigger (or consume) RUN_ON_ERROR; once
+    //! ABORT is restored, the next failure does.
+    void testContinueDoesNotTriggerRunOnError();
+
+    //! The error behavior resets to ABORT when a new sequence starts.
+    void testErrorBehaviorResetsOnSequenceStart();
+
   private:
     // ----------------------------------------------------------------------
     // Handlers (override to feed the component a controllable time)
@@ -207,6 +229,9 @@ class SeqTester final : public SeqGTestBase {
     //! wake-up time base and time.
     void completeWaitUntil(const TimeBase& base, U32 seconds, U32 useconds);
 
+    //! As completeWaitTicks(), but for a SET_ERROR_BEHAVIOR command.
+    void completeSetErrorBehavior(Seq_ErrorBehavior::T behavior);
+
     //! Offset (Com port context) of the most recently dispatched command.
     U32 lastDispatchOffset();
 
@@ -238,6 +263,10 @@ class SeqTester final : public SeqGTestBase {
         //! Append a WAIT_UNTIL command buffer (placeholder args; the test drives
         //! the wake time via completeWaitUntil()).
         void addWaitUntil();
+
+        //! Append a SET_ERROR_BEHAVIOR command buffer (placeholder arg; the test
+        //! drives the behavior via completeSetErrorBehavior()).
+        void addSetErrorBehavior();
 
         //! Append a single raw byte (used to inject malformed data).
         void addByte(U8 b);

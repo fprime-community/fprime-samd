@@ -25,6 +25,7 @@ Seq::Seq(const char* const compName)
       m_pendingTableIdx(SeqNames::NUM_CONSTANTS),
       m_runOnErrorTableIdx(SeqNames::NUM_CONSTANTS),
       m_sleepKind(SleepKind::NONE),
+      m_errorBehavior(Seq_ErrorBehavior::ABORT),
       m_waitTicks(0),
       m_waitTimeBase(),
       m_waitSeconds(0),
@@ -43,6 +44,7 @@ void Seq::configure(const Sequence* sequences) {
     this->m_pendingTableIdx = SeqNames::NUM_CONSTANTS;
     this->m_runOnErrorTableIdx = SeqNames::NUM_CONSTANTS;
     this->m_sleepKind = SleepKind::NONE;
+    this->m_errorBehavior = Seq_ErrorBehavior::ABORT;
 }
 
 void Seq::run(const Samd21::SeqNames& name) {
@@ -68,6 +70,10 @@ bool Seq::activeIn_handler(FwIndexType portNum, U32 context) {
         this->m_tableIdx = this->m_pendingTableIdx;
         this->m_pendingTableIdx = SeqNames::NUM_CONSTANTS;
         this->m_offset = 0;
+
+        // Every sequence starts out aborting on failure
+        this->m_errorBehavior = Seq_ErrorBehavior::ABORT;
+
         this->next();
 
         // Work was done, we may need to re-cycle
@@ -87,24 +93,32 @@ void Seq::commandResponseIn_handler(FwIndexType portNum,
     }
 
     if (response != Fw::CmdResponse::OK) {
-        // A command in the action failed: abort the whole action.
         this->log_WARNING_LO_CommandFailed(opCode, cmdSeq, response);
-        this->m_state = State::IDLE;
-        this->m_sleepKind = SleepKind::NONE;
 
-        // If a recovery table was armed, pend it so the next idle activeIn tick
-        // picks it up. It is one-shot: clear it so a failing recovery sequence
-        // does not re-trigger itself forever.
-        if (this->m_runOnErrorTableIdx != SeqNames::NUM_CONSTANTS) {
-            this->m_pendingTableIdx = this->m_runOnErrorTableIdx;
-            this->m_runOnErrorTableIdx = SeqNames::NUM_CONSTANTS;
+        if (this->m_errorBehavior == Seq_ErrorBehavior::ABORT) {
+            // A command in the action failed: abort the whole action.
+            this->m_state = State::IDLE;
+            this->m_sleepKind = SleepKind::NONE;
+
+            // If a recovery table was armed, pend it so the next idle activeIn tick
+            // picks it up. It is one-shot: clear it so a failing recovery sequence
+            // does not re-trigger itself forever.
+            if (this->m_runOnErrorTableIdx != SeqNames::NUM_CONSTANTS) {
+                this->m_pendingTableIdx = this->m_runOnErrorTableIdx;
+                this->m_runOnErrorTableIdx = SeqNames::NUM_CONSTANTS;
+            }
+            return;
         }
-    } else if (this->m_sleepKind != SleepKind::NONE) {
+
+        // CONTINUE: treat the failed command as completed and advance as normal.
+    }
+
+    if (this->m_sleepKind != SleepKind::NONE) {
         // The command that just completed was a WAIT_* directive dispatched back
         // to this component. Enter the sleep it requested; schedIn services it.
         this->m_state = State::SLEEPING;
     } else if (!this->hasMoreRecordsInternal()) {
-        // Last command completed successfully: the action is done.
+        // Last command completed: the action is done.
         this->log_ACTIVITY_LO_FinishedSequence(this->m_tableIdx);
         this->m_state = State::IDLE;
     } else {
@@ -208,6 +222,13 @@ void Seq::WAIT_UNTIL_cmdHandler(FwOpcodeType opCode, U32 cmdSeq, const TimeBase&
     this->m_waitTimeBase = timeBase;
     this->m_waitSeconds = seconds;
     this->m_waitUseconds = useconds;
+    this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::OK);
+}
+
+void Seq::SET_ERROR_BEHAVIOR_cmdHandler(FwOpcodeType opCode, U32 cmdSeq, const Samd21::Seq_ErrorBehavior& behavior) {
+    // Applies to subsequent command responses only: this command's own OK
+    // response is unaffected. Reset to ABORT on the next sequence start.
+    this->m_errorBehavior = behavior;
     this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::OK);
 }
 

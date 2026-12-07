@@ -121,6 +121,16 @@ class Seq final : public SeqComponentBase {
                                U32 useconds               //!< Microsecond offset to wait for FSW
                                ) override;
 
+    //! Handler implementation for command SET_ERROR_BEHAVIOR
+    //!
+    //! Configure the sequence engine's behavior on command failures.
+    //! Resets to ABORT whenever a sequence starts, so it only applies to the
+    //! remainder of the sequence that issued it.
+    void SET_ERROR_BEHAVIOR_cmdHandler(FwOpcodeType opCode,                       //!< The opcode
+                                       U32 cmdSeq,                                //!< The command sequence number
+                                       const Samd21::Seq_ErrorBehavior& behavior  //!< Behavior on command failure
+                                       ) override;
+
   private:
     // ----------------------------------------------------------------------
     // Helper functions
@@ -172,11 +182,12 @@ class Seq final : public SeqComponentBase {
                            //!< this sequence
     U8 m_runOnErrorTableIdx;  //!< NUM_CONSTANTS indicates none. Otherwise the table to pend when a command fails
 
-    SleepKind m_sleepKind;    //!< The kind of wait requested by the last WAIT_* command
-    U32 m_waitTicks;          //!< Rate-group ticks remaining before a WAIT_TICKS sleep resumes
-    TimeBase m_waitTimeBase;  //!< Time base a WAIT_UNTIL sleep waits on
-    U32 m_waitSeconds;        //!< Seconds a WAIT_UNTIL sleep waits for
-    U32 m_waitUseconds;       //!< Microsecond offset a WAIT_UNTIL sleep waits for
+    SleepKind m_sleepKind;                 //!< The kind of wait requested by the last WAIT_* command
+    Seq_ErrorBehavior::T m_errorBehavior;  //!< Response to a failed command; reset to ABORT on sequence start
+    U32 m_waitTicks;                       //!< Rate-group ticks remaining before a WAIT_TICKS sleep resumes
+    TimeBase m_waitTimeBase;               //!< Time base a WAIT_UNTIL sleep waits on
+    U32 m_waitSeconds;                     //!< Seconds a WAIT_UNTIL sleep waits for
+    U32 m_waitUseconds;                    //!< Microsecond offset a WAIT_UNTIL sleep waits for
 };
 
 }  // namespace Samd21

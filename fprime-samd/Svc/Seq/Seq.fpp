@@ -33,6 +33,17 @@ module Samd21 {
         ) \
             opcode 4
 
+        @ How the sequence engine reacts to a failed command
+        enum ErrorBehavior : U8 {
+            ABORT     @< Abort the sequence and pend the RUN_ON_ERROR sequence (if armed)
+            CONTINUE  @< Log the failure and continue on to the next command
+        }
+
+        @ Configure the sequence engine's behavior on command failures.
+        @ Resets to ABORT whenever a sequence starts, so it only applies to the
+        @ remainder of the sequence that issued it.
+        sync command SET_ERROR_BEHAVIOR(behavior: ErrorBehavior) opcode 5
+
         @ Port to dispatch commands (each action). Wired to a command dispatcher's
         @ Fw.Cmd sequencer input (e.g. Baremetal.PassiveCmdDispatcher.seqCmdIn).
         @ Commands are dispatched as raw (opcode, args) with no packet descriptor.
