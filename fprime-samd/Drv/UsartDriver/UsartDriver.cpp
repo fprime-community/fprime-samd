@@ -31,10 +31,16 @@ UsartDriver::UsartDriver(const char* const compName)
       m_configured(false),
       m_started(false),
       m_active_processed(0),
+      m_tx_done_count(0),
+      m_tx_returned_count(0),
+      m_rx_done_count(0),
+      m_rx_consumed_count(0),
+      m_last_sched_rx_done(0),
+      m_partial_pending(false),
+      m_partial_rx_done(0),
+      m_partial_filled(0),
       m_rxOverflows(0),
-      m_schedSkips(0),
-      m_rx_activity(0),
-      m_last_sched_activity(0),
+      m_rxOverruns(0),
       m_rxBytes(0),
       m_txBytes(0) {}
 
@@ -103,149 +109,166 @@ void UsartDriver::schedIn_handler(FwIndexType portNum, U32 context) {
             this->m_rxOverflows++;
         }
 
-        // High-RX watchdog. dmaReplyRxIsr bumps m_rx_activity on every full-buffer
-        // RX completion. If it advanced since the previous tick, RX is actively
-        // streaming and the partial read below
-        const U32 activity = this->m_rx_activity;
-        const bool rxBusy = (activity != this->m_last_sched_activity);
-        this->m_last_sched_activity = activity;
+        // High-RX watchdog. Reading the in-progress transfer suspends the RX DMA
+        // channel (see DmaChannel::readWriteback), which risks a BUFOVF drop while
+        // bytes are streaming in. If a full buffer completed since the previous tick,
+        // RX is busy and full buffers are already delivered by their completion, so
+        // skip the partial read; it only matters during idle, to extract a tail.
+        const U32 rxDone = this->m_rx_done_count;
+        const bool rxBusy = (rxDone != this->m_last_sched_rx_done);
+        this->m_last_sched_rx_done = rxDone;
 
-        if (rxBusy) {
-            this->m_schedSkips++;
-        } else {
-            // RX is idle -- safe to suspend and read the in-progress transfer.
-            // Interrupts stay off from the read through the enqueue. A buffer that completes
-            // in between would otherwise have its DONE queued (dmaReplyRxIsr) ahead of this
-            // PARTIAL, and activeIn would apply the PARTIAL's count to the next buffer. The
-            // section also protects m_queue, which the DMA ISR enqueues to.
-            Fw::Success status = Fw::Success::SUCCESS;
+        if (!rxBusy) {
+            // Interrupts stay off across the read so the fill level and the buffer
+            // it belongs to (the completion count) come from the same moment.
+            U32 partialRxDone;
+            U16 filled;
             {
                 CriticalSection cs;
-                auto currentRx = this->dmaRxRead_out(0);
-
+                partialRxDone = this->m_rx_done_count;
+                const auto currentRx = this->dmaRxRead_out(0);
+                FW_ASSERT(currentRx.get_btcnt() <= USART_RX_BUFFER_SIZE, this->m_sercom,
+                          static_cast<FwAssertArgType>(currentRx.get_btcnt()));
                 // Absolute count of bytes filled in the current DMA buffer so far
-                auto filled = static_cast<U16>(USART_RX_BUFFER_SIZE - currentRx.get_btcnt());
-
-                // Only notify if new data has arrived since we last processed this buffer.
-                // Signals carry the absolute high-water mark (not a delta) so that a PARTIAL
-                // and a concurrently-enqueued DONE/PARTIAL cannot double-count the same bytes.
-                if (filled > this->m_active_processed) {
-                    status = this->m_queue.enqueue(Signal(SignalKind::RX_BUFFER_PARTIAL, filled));
-                }
+                filled = static_cast<U16>(USART_RX_BUFFER_SIZE - currentRx.get_btcnt());
             }
-            FW_ASSERT(status == Fw::Success::SUCCESS, status);
+
+            // Only wake activeIn if there is something new to drain
+            if ((partialRxDone != this->m_rx_consumed_count) || (filled > this->m_active_processed)) {
+                this->m_partial_pending = true;
+                this->m_partial_rx_done = partialRxDone;
+                this->m_partial_filled = filled;
+            }
         }
 
         // Emit diagnostics on the sched tick (no added TX load beyond telemetry).
         auto time = getTime();
         this->tlmWrite_rxOverflows(this->m_rxOverflows, time);
+        this->tlmWrite_rxOverruns(this->m_rxOverruns, time);
         this->tlmWrite_rxBytes(this->m_rxBytes, time);
         this->tlmWrite_txBytes(this->m_txBytes, time);
     }
 }
 
 bool UsartDriver::activeIn_handler(FwIndexType portNum, U32 context) {
-    if (this->m_configured) {
-        // Tracks whether we actually dequeued (and processed) any signal this
-        // tick. Returned to the caller so the cycler knows whether to re-invoke
-        // us (work was done) or let it go idle (queue was empty).
-        bool didWork = false;
-
-        // Unload the queue
-        for (;;) {
-            Signal signal;
-            Fw::Success status;
-
-            // Dequeue an item off the queue
-            {
-                CriticalSection cs;
-                if (this->m_queue.isEmpty()) {
-                    // No more items
-                    break;
-                } else {
-                    status = this->m_queue.dequeue(signal);
-                }
-            }
-
-            FW_ASSERT(status == Fw::Success::SUCCESS, status);
-            didWork = true;
-
-            ThinBuffer thinBuffer;
-            Fw::Buffer thickBuffer;
-            Fw::Success bufferStatus;
-
-            switch (signal.kind) {
-                case SignalKind::TX_BUFFER_OK:
-                    bufferStatus = this->m_tx_queue.dequeue(thinBuffer);
-                    FW_ASSERT(bufferStatus == Fw::Success::SUCCESS);
-                    thickBuffer = thinBuffer.getBuffer();
-                    this->sendReturnOut_out(0, thickBuffer, Drv::ByteStreamStatus::OP_OK);
-                    break;
-                case SignalKind::RX_BUFFER_DONE:
-                case SignalKind::RX_BUFFER_PARTIAL: {
-                    FW_ASSERT(signal.rx_bytes <= USART_RX_BUFFER_SIZE, this->m_sercom, signal.rx_bytes);
-                    FW_ASSERT(signal.rx_bytes >= this->m_active_processed, this->m_sercom, this->m_active_processed,
-                              signal.rx_bytes);
-
-                    U16 newBytes = signal.rx_bytes - this->m_active_processed;
-                    // Wrap the newly received region of the current DMA buffer in a Fw::Buffer
-                    switch (this->m_active_rx) {
-                        case RxDmaBufferID::A:
-                            thickBuffer = Fw::Buffer(this->m_rx[0].data + this->m_active_processed, newBytes);
-                            break;
-                        case RxDmaBufferID::B:
-                            thickBuffer = Fw::Buffer(this->m_rx[1].data + this->m_active_processed, newBytes);
-                            break;
-                        default:
-                            FW_ASSERT(false, static_cast<FwAssertArgType>(this->m_active_rx));
-                    }
-
-                    switch (signal.kind) {
-                        case SignalKind::RX_BUFFER_PARTIAL:
-                            // We got part of a buffer, track the amount of data we received
-                            this->m_active_processed += thickBuffer.getSize();
-                            break;
-                        case SignalKind::RX_BUFFER_DONE:
-                            // We got the entire buffer, we need to tick the state machine
-                            switch (this->m_active_rx) {
-                                case RxDmaBufferID::A:
-                                    // Update all the states to represent the new overall state
-                                    this->m_active_rx = RxDmaBufferID::B;
-                                    this->m_active_processed = 0;
-                                    break;
-                                case RxDmaBufferID::B:
-                                    // Update all the states to represent the new overall state
-                                    this->m_active_rx = RxDmaBufferID::A;
-                                    this->m_active_processed = 0;
-                                    break;
-                                default:
-                                    FW_ASSERT(false, static_cast<FwAssertArgType>(this->m_active_rx));
-                            }
-                            break;
-                        default:
-                            FW_ASSERT(false);  // unreachable
-                    }
-
-                    // Send the data we received to downstream uplink
-                    if (thickBuffer.getSize() > 0) {
-                        this->m_rxBytes += static_cast<U32>(thickBuffer.getSize());
-                        if (this->isConnected_recv_OutputPort(0)) {
-                            this->recv_out(0, thickBuffer, Drv::ByteStreamStatus::OP_OK);
-                        }
-                    }
-
-                    break;
-                }
-                default:
-                    FW_ASSERT(false, static_cast<FwAssertArgType>(signal.kind));
-            }
-        }
-
-        return didWork;
+    if (!this->m_configured) {
+        // Not configured: nothing to do this tick.
+        return false;
     }
 
-    // Not configured: nothing to do this tick.
-    return false;
+    // Tracks whether any work was done this tick. Returned to the caller so the
+    // cycler knows whether to re-invoke us or let it go idle.
+    bool didWork = false;
+
+    // TX: return one buffer per completed DMA transfer, in submission order
+    const U32 txDone = this->m_tx_done_count;
+    while (this->m_tx_returned_count != txDone) {
+        ThinBuffer thinBuffer;
+        const Fw::Success status = this->m_tx_queue.dequeue(thinBuffer);
+        // Every completion belongs to a transfer queued by send_handler
+        FW_ASSERT(status == Fw::Success::SUCCESS, status);
+        this->m_tx_returned_count++;
+        didWork = true;
+
+        Fw::Buffer thickBuffer = thinBuffer.getBuffer();
+        this->sendReturnOut_out(0, thickBuffer, Drv::ByteStreamStatus::OP_OK);
+    }
+
+    // RX: buffer number N (counting completions) is filled while m_rx_done_count == N
+    // and lives in m_rx[N % 2]. The active buffer is number m_rx_consumed_count; the
+    // DMA is filling number rxDone.
+    const U32 rxDone = this->m_rx_done_count;
+    U32 lag = rxDone - this->m_rx_consumed_count;
+
+    if (lag > 1) {
+        // The DMA has wrapped back into the active buffer and is overwriting bytes
+        // that were never forwarded. Everything older than the last completed buffer
+        // is lost: drop it and count it, then carry on from the last completed buffer
+        // (intact, the DMA is filling the other one).
+        this->m_rxOverruns += lag - 1;
+        this->advanceRx(lag - 1);
+        lag = 1;
+        didWork = true;
+    }
+
+    // A partial read of the active buffer goes first so its bytes stay in order
+    if (this->m_partial_pending && (this->m_partial_rx_done == this->m_rx_consumed_count)) {
+        didWork = this->forwardRx(this->m_partial_filled) || didWork;
+        this->m_partial_pending = false;
+    }
+
+    if (lag == 1) {
+        // The active buffer is complete: forward its remainder and move to the next
+        this->forwardRx(USART_RX_BUFFER_SIZE);
+        this->advanceRx(1);
+        didWork = true;
+    }
+
+    // A partial read taken after that completion belongs to the new active buffer.
+    // One for a buffer that has since been retired or dropped is stale.
+    if (this->m_partial_pending) {
+        if (this->m_partial_rx_done == this->m_rx_consumed_count) {
+            didWork = this->forwardRx(this->m_partial_filled) || didWork;
+        }
+        this->m_partial_pending = false;
+    }
+
+    return didWork;
+}
+
+bool UsartDriver::forwardRx(U16 filled) {
+    FW_ASSERT(filled <= USART_RX_BUFFER_SIZE, this->m_sercom, filled);
+
+    // A fill level at or below what was already forwarded has nothing new. This
+    // happens when a partial read races a completion: the read then sees the next
+    // buffer's (lower) level while the completion count still names this one.
+    if (filled <= this->m_active_processed) {
+        return false;
+    }
+
+    const U16 newBytes = static_cast<U16>(filled - this->m_active_processed);
+
+    // Wrap the newly received region of the current DMA buffer in a Fw::Buffer
+    U8* data = nullptr;
+    switch (this->m_active_rx) {
+        case RxDmaBufferID::A:
+            data = this->m_rx[0].data;
+            break;
+        case RxDmaBufferID::B:
+            data = this->m_rx[1].data;
+            break;
+        default:
+            FW_ASSERT(false, static_cast<FwAssertArgType>(this->m_active_rx));
+            break;
+    }
+    Fw::Buffer thickBuffer(data + this->m_active_processed, newBytes);
+    this->m_active_processed = filled;
+
+    // Send the data we received to downstream uplink
+    this->m_rxBytes += static_cast<U32>(newBytes);
+    if (this->isConnected_recv_OutputPort(0)) {
+        this->recv_out(0, thickBuffer, Drv::ByteStreamStatus::OP_OK);
+    }
+    return true;
+}
+
+void UsartDriver::advanceRx(U32 count) {
+    // Two buffers: an odd number of completions swaps the active buffer
+    if ((count % 2) != 0) {
+        switch (this->m_active_rx) {
+            case RxDmaBufferID::A:
+                this->m_active_rx = RxDmaBufferID::B;
+                break;
+            case RxDmaBufferID::B:
+                this->m_active_rx = RxDmaBufferID::A;
+                break;
+            default:
+                FW_ASSERT(false, static_cast<FwAssertArgType>(this->m_active_rx));
+                break;
+        }
+    }
+    this->m_rx_consumed_count += count;
+    this->m_active_processed = 0;
 }
 
 void UsartDriver::dmaReplyIn_handler(FwIndexType portNum, const Samd21::Dma::Reply& reply) {
@@ -262,13 +285,14 @@ void UsartDriver::dmaReplyIn_handler(FwIndexType portNum, const Samd21::Dma::Rep
 }
 
 void UsartDriver::recvReturnIn_handler(FwIndexType portNum, Fw::Buffer& fwBuffer) {
-    // The downstream process gave us our buffer back
-    // These buffers are always in the DMA, this is a no-op
-    // Do we need overrun detection here?
+    // The downstream process gave us our buffer back. These buffers never leave the
+    // DMA chain, so there is nothing to do. Overrun (the DMA lapping a buffer before
+    // it was drained) is detected from the completion count in activeIn_handler.
 }
 
 void UsartDriver::send_handler(FwIndexType portNum, Fw::Buffer& fwBuffer) {
     FW_ASSERT(this->m_configured);
+    FW_ASSERT(fwBuffer.getData() != nullptr);
 
     auto status = this->m_tx_queue.enqueue(ThinBuffer(fwBuffer));
     if (status == Fw::Success::SUCCESS) {
@@ -289,6 +313,8 @@ void UsartDriver::send_handler(FwIndexType portNum, Fw::Buffer& fwBuffer) {
 }
 
 Drv::ByteStreamStatus UsartDriver::sendSync_handler(FwIndexType portNum, Fw::Buffer& sendBuffer) {
+    FW_ASSERT((sendBuffer.getData() != nullptr) || (sendBuffer.getSize() == 0),
+              static_cast<FwAssertArgType>(sendBuffer.getSize()));
     UsartHardware::UsartHal::sendSync(this->m_sercom, sendBuffer.getData(), sendBuffer.getSize());
     return Drv::ByteStreamStatus::OP_OK;
 }
@@ -304,40 +330,19 @@ void UsartDriver::dmaQueueRxSend(const ThinBuffer& buffer) {
 
 void UsartDriver::dmaReplyTxIsr(const Samd21::Dma::Reply& reply) {
     FW_ASSERT(reply.get_status() == Dma::Status::OK, this->m_sercom, static_cast<FwAssertArgType>(reply.get_status()));
-    Fw::Success status;
 
-    {
-        CriticalSection cs;
-        status = this->m_queue.enqueue(Signal(SignalKind::TX_BUFFER_OK, 0));
-    }
-
-    FW_ASSERT(status == Fw::Success::SUCCESS, status);
+    // Only this ISR writes the count; activeIn returns the buffer
+    this->m_tx_done_count++;
 }
 
 void UsartDriver::dmaReplyRxIsr(const Samd21::Dma::Reply& reply) {
-    Fw::Success status;
-    // Make sure remaining bytes are consistent with our storage
-    FW_ASSERT(reply.get_remainingBytes() <= USART_RX_BUFFER_SIZE, reply.get_remainingBytes());
-    FW_ASSERT(reply.get_status() == Dma::Status::OK, static_cast<FwAssertArgType>(reply.get_status()));
+    FW_ASSERT(reply.get_status() == Dma::Status::OK, this->m_sercom, static_cast<FwAssertArgType>(reply.get_status()));
+    // A circular-chain completion always means the whole buffer was filled
+    FW_ASSERT(reply.get_remainingBytes() == 0, this->m_sercom, reply.get_remainingBytes());
 
-    // Signal the high-RX watchdog that a full buffer just completed. schedIn
-    // compares this across ticks to decide whether RX is busy (and thus
-    // whether the suspend-inducing partial read is safe to run).
-    this->m_rx_activity++;
-    {
-        // Carry the absolute count of bytes filled in the current buffer (high-water mark)
-        // rather than a delta against m_active_processed. m_active_processed is only mutated
-        // in activeIn_handler, so reading it here (in an ISR) would race; the absolute count
-        // is computed purely from DMA state and the delta is resolved at consume time.
-        CriticalSection cs;
-        status = this->m_queue.enqueue(
-            Signal(SignalKind::RX_BUFFER_DONE,
-                   static_cast<U16>(USART_RX_BUFFER_SIZE - static_cast<U16>(reply.get_remainingBytes()))));
-    }
-
-    // TODO(tumbar) If we are Rx-ing too fast, this will assert
-    //              Maybe a better thing to do is to drop this buffer?
-    FW_ASSERT(status == Fw::Success::SUCCESS, status);
+    // Only this ISR writes the count; activeIn drains and retires the buffer. A count
+    // cannot overflow the way a queue of completions could under a fast RX burst.
+    this->m_rx_done_count++;
 }
 
 }  // namespace Samd21

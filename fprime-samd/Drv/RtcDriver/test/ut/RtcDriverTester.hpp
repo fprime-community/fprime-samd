@@ -40,6 +40,8 @@ class RtcDriverTester : public RtcDriverGTestBase {
     void testMultipleCycles();
     void testTimeNow();
     void testTimeNowUnconfigured();
+    void testTimeNowAcrossTick();
+    void testTickPeriod();
 
     // RawTime function tests
     void testTimeNowFunction();

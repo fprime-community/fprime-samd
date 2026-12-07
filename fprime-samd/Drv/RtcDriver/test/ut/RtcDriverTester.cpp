@@ -16,6 +16,8 @@ namespace RtcHardware {
 extern void simulateRtcInterrupt();
 extern void resetRtcState();
 extern void setRtcCounter(U32 counter);
+extern void setTickPending(U32 counter_after_tick);
+extern U32 getRtcCompare();
 }  // namespace RtcHardware
 
 // Construction and destruction
@@ -99,8 +101,29 @@ void RtcDriverTester::testConfigure() {
             ASSERT_EQ(state.rate_hz, rate);
             ASSERT_EQ(state.n_ticks, 0U);
             ASSERT_GT(state.clock_rate_hz, 0U);
+
+            // Clear-on-match counts 0..COMP0, so COMP0 is one less than the counts per tick
+            ASSERT_EQ(RtcHardware::getRtcCompare(), state.clock_rate_hz / static_cast<U32>(rate) - 1);
         }
     }
+}
+
+void RtcDriverTester::testTickPeriod() {
+    REQUIREMENT(
+        "SAMD21-RTC-009: The RtcDriver shall generate ticks whose period matches the configured rate to the "
+        "accuracy of the selected clock source");
+
+    this->resetTest();
+
+    // 32768 Hz at 8 Hz is 4096 counts per tick. The counter runs 0..COMP0 inclusive,
+    // so COMP0 must be 4095 for an exact 125 ms period.
+    this->component.configure(RtcDriver::ClockSource::UltraLowPowerOscillator, RtcDriver::TickRate::TICK_8_HZ);
+    ASSERT_EQ(RtcHardware::getRtcCompare(), 4095U);
+
+    // At 128 Hz: 256 counts per tick
+    this->resetRtcHardware();
+    this->component.configure(RtcDriver::ClockSource::ExternalOscillator, RtcDriver::TickRate::TICK_128_HZ);
+    ASSERT_EQ(RtcHardware::getRtcCompare(), 255U);
 }
 
 void RtcDriverTester::testConfigureAssertsOnDoubleConfigure() {
@@ -350,6 +373,46 @@ void RtcDriverTester::testTimeNow() {
     ASSERT_EQ(time.m_seconds, 2U);
     ASSERT_GE(time.m_micros, 60000U);  // Should be ~62500 usec
     ASSERT_LE(time.m_micros, 65000U);
+}
+
+void RtcDriverTester::testTimeNowAcrossTick() {
+    REQUIREMENT(
+        "SAMD21-RTC-010: The RtcDriver Os::RawTime implementation shall be monotonic, including across a tick "
+        "boundary");
+
+    this->resetTest();
+    this->component.configure(RtcDriver::ClockSource::InternalOscillator, RtcDriver::TickRate::TICK_8_HZ);
+    this->component.enable();
+
+    RtcHardware::RtcState& state = RtcHardware::getRtcState();
+
+    // Just before the end of tick 7 (counter near COMP0 = 4095)
+    state.n_ticks = 7;
+    this->setRtcCounter(4090);
+    const Os::Samd21::Samd21RawTimeHandle before = Os::Samd21::timeNow();
+
+    // The compare match lands between the tick-count read and the counter read: the
+    // ISR is held off, so n_ticks is still 7 but CMP0 is pending and the counter has
+    // already cleared. Without accounting for the pending tick the result would be
+    // ~7/8 s, i.e. earlier than `before`.
+    RtcHardware::setTickPending(3);
+    const Os::Samd21::Samd21RawTimeHandle after = Os::Samd21::timeNow();
+
+    ASSERT_TRUE((after.m_seconds > before.m_seconds) ||
+                ((after.m_seconds == before.m_seconds) && (after.m_micros >= before.m_micros)));
+    // Tick 8 at 8 Hz is exactly 1 s, plus 3 counts
+    ASSERT_EQ(after.m_seconds, 1U);
+    ASSERT_LT(after.m_micros, 1000U);
+
+    // A stale (pre-clear) synchronized counter value after the match is treated as 0
+    this->resetRtcHardware();
+    this->component.configure(RtcDriver::ClockSource::InternalOscillator, RtcDriver::TickRate::TICK_8_HZ);
+    state.n_ticks = 7;
+    this->setRtcCounter(4094);
+    RtcHardware::setTickPending(4095);
+    const Os::Samd21::Samd21RawTimeHandle stale = Os::Samd21::timeNow();
+    ASSERT_EQ(stale.m_seconds, 1U);
+    ASSERT_EQ(stale.m_micros, 0U);
 }
 
 void RtcDriverTester::testTimeNowUnconfigured() {

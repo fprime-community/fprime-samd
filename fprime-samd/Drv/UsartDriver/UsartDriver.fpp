@@ -66,17 +66,20 @@ module Samd21 {
         @ This signal comes inside an ISR!
         sync input port dmaReplyIn: [DmaChannel.N] Dma.TransactionReply
 
-        import Fw.Event
         import Fw.Channel
         time get port timeCaller
 
         @ SERCOM RX hardware buffer overflows (STATUS.BUFOVF).
-        telemetry rxOverflows: U32
+        telemetry rxOverflows: U32 id 0
 
         @ Total bytes received by Usart.
-        telemetry rxBytes: U32
+        telemetry rxBytes: U32 id 1
 
         @ Total bytes sent by Usart
-        telemetry txBytes: U32
+        telemetry txBytes: U32 id 2
+
+        @ RX buffers dropped because the DMA refilled them before the driver
+        @ drained them (activeIn not cycled fast enough for the RX data rate).
+        telemetry rxOverruns: U32 id 3
     }
 }

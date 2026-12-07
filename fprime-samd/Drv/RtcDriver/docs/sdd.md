@@ -4,7 +4,7 @@
 
 The `Samd21::RtcDriver` component provides a hardware driver for the SAMD21 Real-Time Clock (RTC) peripheral configured in periodic interrupt mode. This passive component drives rate group execution using preset tick rates (1-128 Hz) and implements the F´ OSAL `Os::RawTime` interface for microsecond-resolution system timestamps.
 
-The driver configures the RTC to generate periodic interrupts while remaining operational during SAMD21 standby modes. The component is cycled via the `activeIn` port (typically connected to a `Svc::PassiveCycler` component), which checks for RTC interrupts and emits cycle signals when they occur. Time measurement combines a monotonic tick counter with the RTC's 32-bit hardware counter (32768 Hz) to provide accurate timestamps with sub-tick precision.
+The driver configures the RTC to generate periodic interrupts that wake the CPU from idle sleep (`wfi`). The component is cycled via the `activeIn` port (typically connected to a `Svc::PassiveCycler` component), which checks for RTC interrupts and emits cycle signals when they occur. Time measurement combines a monotonic tick counter with the RTC's 32-bit hardware counter (32768 Hz) to provide accurate timestamps with sub-tick precision.
 
 ## 2. Requirements
 
@@ -12,12 +12,15 @@ The driver configures the RTC to generate periodic interrupts while remaining op
 | -------------- | ------------------------------------------------------------------------ | ------------- |
 | SAMD21-RTC-001 | The RtcDriver shall configure the RTC peripheral for periodic interrupts | Hardware Test |
 | SAMD21-RTC-002 | The RtcDriver shall support configurable interrupt periods (1-128 Hz)    | Hardware Test |
-| SAMD21-RTC-003 | The RtcDriver shall remain operational during SAMD21 standby modes       | Hardware Test |
 | SAMD21-RTC-004 | The RtcDriver shall detect RTC interrupts via activeIn port              | Hardware Test |
 | SAMD21-RTC-005 | The RtcDriver shall support internal, external, and ULP clock sources    | Hardware Test |
 | SAMD21-RTC-006 | The RtcDriver shall emit cycle signals via the CycleOut port             | Hardware Test |
 | SAMD21-RTC-007 | The RtcDriver shall provide an Os::RawTime implementation                | Hardware Test |
 | SAMD21-RTC-008 | The RtcDriver shall detect when processing exceeds the configured period | Hardware Test |
+| SAMD21-RTC-009 | The RtcDriver shall generate ticks whose period matches the configured rate to the accuracy of the selected clock source | Unit Test, Hardware Test |
+| SAMD21-RTC-010 | The RtcDriver Os::RawTime implementation shall be monotonic, including across a tick boundary | Unit Test |
+
+SAMD21-RTC-003 (operation in standby sleep) was removed: the driver does not set the oscillator `RUNSTDBY` bits and the deployments only use idle sleep. A deployment that needs standby must add that configuration and its own verification.
 
 ## 3. Design
 
@@ -31,7 +34,7 @@ The driver configures the RTC to generate periodic interrupts while remaining op
 
 | Kind          | Name         | Port Type         | Usage                                            |
 | ------------- | ------------ | ----------------- | ------------------------------------------------ |
-| `sync input`  | `activeIn`   | `Svc.Sched`       | Cycled by PassiveCycler to poll for RTC interrupts |
+| `sync input`  | `activeIn`   | `Svc.ActiveSched` | Cycled by PassiveCycler to poll for RTC interrupts; returns true when a cycle was emitted |
 | `output`      | `CycleOut`   | `Svc.Cycle`       | Periodic timing signal sent to rate group driver |
 | `output`      | `timeGetOut` | `Fw.Time`         | Time get port for timestamp requests             |
 | `output`      | `tlmOut`     | `Fw.Tlm`          | Telemetry port for emitting telemetry channels   |
@@ -72,21 +75,26 @@ The driver configures the SAMD21 RTC peripheral (MODE0, 32-bit counter) with the
 | ----------------- | ------------------------------------------------------------ |
 | Clock Source      | Internal OSC32K, External XOSC32K, or ULP OSCULP32K          |
 | Clock Routing     | Via GCLK4 with no division (DIV1)                            |
+| Reset             | Software reset (`CTRL.SWRST`) before configuration           |
 | Counter Mode      | Match-clear mode (resets on compare match)                   |
-| Prescaler         | DIV1 (PRESCALER(0) - no prescaling for sub-tick accuracy)    |
-| Compare Value     | `clock_freq_hz / tick_rate` (typically 32768 / tick_rate)    |
+| Prescaler         | DIV1 (no prescaling for sub-tick accuracy)                   |
+| Compare Value     | `clock_freq_hz / tick_rate - 1` (typically 32768 / tick_rate - 1) |
 | Interrupt         | CMP0 (compare match interrupt), NVIC priority 0 (highest)    |
-| Standby Operation | Clock source remains enabled during standby for WFI wake     |
+| Sleep             | Wakes the CPU from idle sleep (`wfi`); standby is not supported |
+
+**Compare value:** with clear-on-match the counter is cleared on the cycle *after* it matches COMP0 (DS40001882 §19.6.3.1), so it counts `0..COMP0` and one tick is `COMP0 + 1` counts. The driver therefore programs one less than the counts per tick.
+
+**Software reset:** the RTC is only reset at power-on or by `CTRL.SWRST`. After a watchdog or software reset a compare flag from before the reset could still be pending and would fire one early tick at `enable()`, so `configure()` software-resets the RTC first.
 
 ### 3.5 Public Interface
 
 ```cpp
-enum TickRate {
+enum class TickRate {
     TICK_1_HZ = 1, TICK_2_HZ = 2, TICK_4_HZ = 4, TICK_8_HZ = 8,
     TICK_16_HZ = 16, TICK_32_HZ = 32, TICK_64_HZ = 64, TICK_128_HZ = 128,
 };
 
-enum ClockSource {
+enum class ClockSource {
     InternalOscillator,        // OSC32K (~32 kHz, ±3%, low power)
     ExternalOscillator,        // XOSC32K (32.768 kHz, ±20 ppm, high accuracy)
     UltraLowPowerOscillator,   // OSCULP32K (~32 kHz, ±10%, lowest power)
@@ -94,8 +102,9 @@ enum ClockSource {
 
 void configure(ClockSource clk_source, TickRate rate);  // Configure RTC peripheral and clock
 void enable();                                          // Enable RTC interrupt and peripheral
-void activeIn_handler(FwIndexType portNum, U32 context); // Port handler: checks for RTC interrupt, emits CycleOut
 ```
+
+`activeIn_handler` is private; it is reached only through the `activeIn` port.
 
 ### 3.6 Os::RawTime Implementation
 
@@ -106,6 +115,8 @@ The driver provides `Os::Samd21::Samd21RawTime`, which implements the OSAL `RawT
 - **Clock rate tracking** (`rtc_clock_rate_hz`): Set during configuration based on clock source
 
 Timestamps combine the coarse tick counter (seconds-level precision) with the hardware counter value (microsecond-level precision) to provide accurate time measurements. The implementation accounts for the configured clock rate, supporting non-standard external crystal frequencies.
+
+**Tick boundary:** the tick counter and the hardware counter must come from the same tick, or a timestamp taken as a compare match lands would read about one tick early and time would step backwards. `timeNow()` reads both inside a critical section, so the RTC ISR cannot run in between. If a match lands during the reads, `INTFLAG.CMP0` is still pending: the driver counts that tick itself and re-reads the (already cleared) counter. Because `COUNT` is read through a synchronizer a few RTC cycles behind the counter, a re-read that still shows the pre-clear value (upper half of the tick) is taken as 0.
 
 ### 3.7 Cycle Overrun Detection
 
@@ -135,13 +146,14 @@ A watchdog mechanism detects when rate group processing exceeds the configured p
 
 **External Clock Configuration:**
 
-The external oscillator frequency is configurable via `config/RtcDriverConfig.hpp`:
+The external oscillator frequency is configurable via `samd-config/RtcDriverConfig.hpp`:
 
 ```cpp
 namespace Samd21 {
-namespace RtcDriverConfig {
-    constexpr U32 EXTERNAL_CLOCK_FREQ_HZ = 32768;  // Adjust for non-standard crystals
-}
+enum RtcDriverConfig {
+    //! Frequency of the external clock in Hz
+    EXTERNAL_CLOCK_FREQ_HZ = 32768,  // Adjust for non-standard crystals
+};
 }
 ```
 
@@ -153,16 +165,18 @@ This allows projects to use non-standard external crystal frequencies while main
 
 ### 4.2 Supported Tick Rates
 
-| Tick Rate   | Frequency | Period    | RTC Compare Value |
-| ----------- | --------- | --------- | ----------------- |
-| TICK_1_HZ   | 1 Hz      | 1000 ms   | 32768             |
-| TICK_2_HZ   | 2 Hz      | 500 ms    | 16384             |
-| TICK_4_HZ   | 4 Hz      | 250 ms    | 8192              |
-| TICK_8_HZ   | 8 Hz      | 125 ms    | 4096              |
-| TICK_16_HZ  | 16 Hz     | 62.5 ms   | 2048              |
-| TICK_32_HZ  | 32 Hz     | 31.25 ms  | 1024              |
-| TICK_64_HZ  | 64 Hz     | 15.625 ms | 512               |
-| TICK_128_HZ | 128 Hz    | 7.8125 ms | 256               |
+| Tick Rate   | Frequency | Period    | Counts per tick | RTC Compare Value (COMP0) |
+| ----------- | --------- | --------- | --------------- | ------------------------- |
+| TICK_1_HZ   | 1 Hz      | 1000 ms   | 32768           | 32767                     |
+| TICK_2_HZ   | 2 Hz      | 500 ms    | 16384           | 16383                     |
+| TICK_4_HZ   | 4 Hz      | 250 ms    | 8192            | 8191                      |
+| TICK_8_HZ   | 8 Hz      | 125 ms    | 4096            | 4095                      |
+| TICK_16_HZ  | 16 Hz     | 62.5 ms   | 2048            | 2047                      |
+| TICK_32_HZ  | 32 Hz     | 31.25 ms  | 1024            | 1023                      |
+| TICK_64_HZ  | 64 Hz     | 15.625 ms | 512             | 511                       |
+| TICK_128_HZ | 128 Hz    | 7.8125 ms | 256             | 255                       |
+
+Counts per tick assume a 32768 Hz clock; for an external crystal at another frequency, COMP0 is `EXTERNAL_CLOCK_FREQ_HZ / rate - 1`.
 
 #### 4.2.1 Tested configurations
 
@@ -172,6 +186,7 @@ This component has been tested on the following hardware venues:
 |----------------|------------| --------- | --------------- |
 | QtPy           | SAMD21E18A | 8Hz       | Ultra low power |
 | Curiosity Nano | SAMD21G17A | 8Hz       | Ultra low power |
+| FFB            | SAMD21J17D | 8Hz       | External        |
 
 ### 4.3 Initialization
 
@@ -196,9 +211,10 @@ The `configure()` method sets up the clock sources, GCLK routing, and RTC periph
 5. Route GCLK4 to RTC peripheral
 6. Enable RTC clock via GCLK controller
 7. Power RTC via Power Manager (APBAMASK)
-8. Configure RTC MODE0 with match-clear and PRESCALER(0)
-9. Set compare register: `COMP[0] = rtc_clock_rate_hz / tick_rate`
-10. Enable CMP0 interrupt at peripheral level
+8. Software-reset the RTC (clears any flag left from before a non-POR reset)
+9. Configure RTC MODE0 with match-clear and no prescaling
+10. Set compare register: `COMP[0] = rtc_clock_rate_hz / tick_rate - 1`
+11. Enable CMP0 interrupt at peripheral level
 
 **Safety Features:**
 - All synchronization waits include timeout assertions (limit = F_CPU iterations)
