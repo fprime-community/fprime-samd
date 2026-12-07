@@ -9,7 +9,7 @@ lib/fprime-samd/fprime-samd/Drv/AdcDriver/AdcDriver.cpp
 lib/fprime-samd/fprime-samd/Drv/GpioDriver/GpioDriver.cpp
                                               50      50   100%
 lib/fprime-samd/fprime-samd/Drv/I2cDriver/I2cDriver.cpp
-                                             348     327    94%   166-167,263-264,293-294,340-341,353-354,358-359,363,369-370,425-426,479-480,569-570
+                                             354     333    94%   166-167,263-264,293-294,346-347,359-360,364-365,369,375-376,431-432,493-494,583-584
 lib/fprime-samd/fprime-samd/Drv/RtcDriver/RtcDriver.cpp
                                               71      67    94%   90-91,106-107
 lib/fprime-samd/fprime-samd/Drv/SpiDriver/SpiDriver.cpp
@@ -67,5 +67,5 @@ lib/fprime-samd/fprime-samd/Svc/Types/PrmRecord.cpp
 lib/fprime-samd/fprime-samd/Svc/Types/PrmRecord.hpp
                                                6       6   100%
 ------------------------------------------------------------------------------
-TOTAL                                       2203    2147    97%
+TOTAL                                       2209    2153    97%
 ------------------------------------------------------------------------------
