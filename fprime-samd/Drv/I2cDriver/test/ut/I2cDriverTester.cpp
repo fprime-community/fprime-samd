@@ -998,6 +998,53 @@ void I2cDriverTester::testClearErrors() {
     ASSERT_TLM_BusErrorCount(0, 0U);
 }
 
+void I2cDriverTester::raiseBusError() {
+    // The stub clears the flags when the ISR acknowledges them, so set them each time
+    this->stub().interrupt_status.error = true;
+    this->stub().interrupt_status.busError = true;
+    this->fireIsr();
+}
+
+void I2cDriverTester::testBusErrorThrottle() {
+    REQUIREMENT(
+        "SAMD21-I2C-004: The I2cDriver shall report bus errors as events (throttled so a persistent fault "
+        "cannot flood the event log; re-armed by CLEAR_ERRORS or a successful transaction)");
+    this->resetTest();
+    this->configureStandard();
+    this->clearHistory();
+
+    // A persistent fault: far more error interrupts than the throttle allows.
+    const U32 floodCount = I2cDriverComponentBase::EVENTID_I2CBUSERROR_THROTTLE + 5;
+    for (U32 i = 0; i < floodCount; i++) {
+        this->raiseBusError();
+    }
+    ASSERT_EVENTS_I2cBusError_SIZE(I2cDriverComponentBase::EVENTID_I2CBUSERROR_THROTTLE);
+
+    // The error counter is not throttled
+    this->invoke_to_reportTelemetryIn(0, 0);
+    ASSERT_TLM_BusErrorCount(0, floodCount);
+
+    // CLEAR_ERRORS re-arms the event
+    this->clearHistory();
+    this->sendCmd_CLEAR_ERRORS(0, 11);
+    this->raiseBusError();
+    ASSERT_EVENTS_I2cBusError_SIZE(1);
+
+    // Exhaust the throttle again, then a successful transaction re-arms it
+    for (U32 i = 0; i < floodCount; i++) {
+        this->raiseBusError();
+    }
+    this->clearHistory();
+    Fw::Buffer buffer(this->m_read_data, 8);
+    this->invoke_to_read(0, 0x42, buffer);
+    this->injectDmaReply(I2cDriver_DmaChannel::READ, Samd21::Dma::Status::OK, 0);
+    ASSERT_TRUE(this->driveActiveIn());
+    ASSERT_EQ(this->fromPortHistory_readComplete->at(0).status, Drv::I2cStatus::I2C_OK);
+
+    this->raiseBusError();
+    ASSERT_EVENTS_I2cBusError_SIZE(1);
+}
+
 // ----------------------------------------------------------------------
 // ISR error during write-read WAIT disables the MB interrupt (leak fix)
 // ----------------------------------------------------------------------

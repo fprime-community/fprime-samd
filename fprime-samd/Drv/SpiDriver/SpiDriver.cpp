@@ -25,16 +25,16 @@ namespace Samd21 {
 U8 SpiDriver ::calculateBaud(U32 f_ref_hz, U32 baud_rate_khz) {
     // Bound before scaling: the host cannot clock SCK faster than fref/2 (BAUD = 0), and a
     // larger request would also overflow the kHz -> Hz multiplication below.
-    const U32 max_baud_rate_khz = f_ref_hz / 2 / 1000;
+    const U32 max_baud_rate_khz = f_ref_hz / SCK_DIVIDER / HZ_PER_KHZ;
     FW_ASSERT(baud_rate_khz != 0);
     FW_ASSERT(baud_rate_khz <= max_baud_rate_khz, baud_rate_khz, max_baud_rate_khz);
-    const U32 f_sck = baud_rate_khz * 1000;
+    const U32 f_sck = baud_rate_khz * HZ_PER_KHZ;
 
     // Round the divisor up so the real SCK never exceeds the requested rate.
-    const U32 divisor = 2 * f_sck;
+    const U32 divisor = SCK_DIVIDER * f_sck;
     const U32 rounded_up = (f_ref_hz + divisor - 1) / divisor;
-    FW_ASSERT(rounded_up >= 1, rounded_up);
-    const U32 baud = rounded_up - 1;
+    FW_ASSERT(rounded_up >= BAUD_REGISTER_OFFSET, rounded_up);
+    const U32 baud = rounded_up - BAUD_REGISTER_OFFSET;
     FW_ASSERT(baud <= MAX_BAUD_REGISTER, baud);
     return static_cast<U8>(baud);
 }

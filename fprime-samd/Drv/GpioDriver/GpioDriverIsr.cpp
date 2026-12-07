@@ -10,9 +10,6 @@
 
 #include "fprime-samd/Drv/GpioDriver/GpioDriverHardware.hpp"
 
-//! Number of EIC external interrupt lines (EXTINT[0..15]).
-static constexpr U8 EXTINT_LINE_COUNT = 16;
-
 //! EIC interrupt handler
 extern "C" __attribute__((used)) void EIC_Handler(void) {
     using namespace Samd21;
@@ -20,7 +17,7 @@ extern "C" __attribute__((used)) void EIC_Handler(void) {
     // Snapshot the pending lines, then dispatch each to its registered component.
     const U32 flags = GpioHardware::GpioHal::getInterruptFlags();
 
-    for (U8 line = 0; line < EXTINT_LINE_COUNT; line++) {
+    for (U8 line = 0; line < GpioHardware::EXTINT_LINE_COUNT; line++) {
         if ((flags & (static_cast<U32>(1) << line)) == 0) {
             continue;
         }

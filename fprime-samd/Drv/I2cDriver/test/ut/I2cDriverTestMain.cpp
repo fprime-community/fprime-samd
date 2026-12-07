@@ -282,6 +282,12 @@ TEST(Command, ClearErrors) {
     tester.testClearErrors();
 }
 
+TEST(Command, BusErrorThrottle) {
+    COMMENT("I2cBusError is throttled, re-armed by a successful transaction or CLEAR_ERRORS");
+    Samd21::I2cDriverTester tester;
+    tester.testBusErrorThrottle();
+}
+
 int main(int argc, char** argv) {
     STest::Random::seed();
     ::testing::InitGoogleTest(&argc, argv);

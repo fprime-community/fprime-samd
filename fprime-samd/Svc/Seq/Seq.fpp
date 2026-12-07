@@ -43,10 +43,12 @@ module Samd21 {
 
         event StartingSequence(name: SeqNames) \
             severity activity low \
+            id 0 \
             format "Starting sequence {}"
 
         event InvalidSequence(len: U32, offset: U16) \
             severity warning high \
+            id 1 \
             format "Invalid command length {} at offset 0x{x}"
 
         event DroppingStrayResponse(
@@ -55,6 +57,7 @@ module Samd21 {
             response: Fw.CmdResponse
         ) \
             severity warning high \
+            id 2 \
             format "Dropping stray command response with opcode 0x{x} at offset 0x{x} response {}"
 
         event CommandFailed(
@@ -63,14 +66,17 @@ module Samd21 {
             response: Fw.CmdResponse
         ) \
             severity warning low \
+            id 3 \
             format "Command opcode 0x{x} at offset 0x{x} failed with {}"
 
         event Cancelled(tableIdx: U8, offset: U16) \
             severity activity high \
+            id 4 \
             format "Cancelled action {} at offset 0x{x}"
 
         event FinishedSequence(name: SeqNames) \
             severity activity low \
+            id 5 \
             format "Finished sequence {}"
 
         ###############################################################################

@@ -95,6 +95,10 @@ class I2cDriverTester : public I2cDriverGTestBase {
 
     // Command
     void testClearErrors();
+    void testBusErrorThrottle();
+
+    //! Fire the ISR with a bus-error flag set
+    void raiseBusError();
 
   private:
     //! Component under test

@@ -13,6 +13,9 @@
 namespace Samd21 {
 namespace GpioHardware {
 
+//! Number of EIC external interrupt lines (EXTINT[0..15]); a pin maps to line pinIdx % this.
+static constexpr U8 EXTINT_LINE_COUNT = 16;
+
 //! Hardware abstraction layer for GPIO peripheral operations
 struct GpioHal {
     //! Configure GPIO pin in input mode

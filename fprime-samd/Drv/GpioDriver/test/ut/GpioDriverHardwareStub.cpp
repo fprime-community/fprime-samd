@@ -17,9 +17,6 @@
 namespace Samd21 {
 namespace GpioHardware {
 
-//! Number of EIC external interrupt lines (EXTINT[0..15]); a pin maps to line pinIdx % this.
-static constexpr U8 EXTINT_LINE_COUNT = 16;
-
 //! Global GPIO state instance for stub
 static GpioState g_gpio_state = {
     .configure_input_count = 0,

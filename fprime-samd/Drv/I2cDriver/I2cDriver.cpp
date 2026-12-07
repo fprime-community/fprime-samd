@@ -305,6 +305,12 @@ void I2cDriver::CLEAR_ERRORS_cmdHandler(FwOpcodeType opCode,  //!< The opcode
                                         U32 cmdSeq            //!< The command sequence number
 ) {
     this->m_tlmErrors = 0;
+
+    // Re-arm the throttled warning events so a fresh fault is reported again
+    this->log_WARNING_LO_I2cBusError_ThrottleClear();
+    this->log_WARNING_HI_UnexpectedInterrupt_ThrottleClear();
+    this->log_WARNING_HI_InvalidDmaReply_ThrottleClear();
+    this->log_WARNING_HI_StalledTransactionRecovered_ThrottleClear();
     this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::OK);
 }
 
@@ -451,6 +457,14 @@ bool I2cDriver ::activeIn_handler(FwIndexType portNum, U32 context) {
         }
     }
 
+    // A successful transaction means the bus has recovered: re-arm the throttled
+    // bus-error event so the next fault is reported again. Done here (main context)
+    // rather than in the ISR; the throttle counter is atomic, so the ISR-side
+    // emission is unaffected.
+    if (status == Drv::I2cStatus::I2C_OK) {
+        this->log_WARNING_LO_I2cBusError_ThrottleClear();
+    }
+
     // Deliver the reply on the port matching the completed transaction kind. The
     // buffers are still owned by the driver until the callback returns them.
     switch (completed) {
@@ -553,17 +567,17 @@ void I2cDriver ::reportTelemetryIn_handler(FwIndexType portNum, U32 context) {
     I2cDriver_I2cBusState busState;
     I2cDriver_DeviceOnBusFlag deviceOnBus;
 
-    switch (status.busState) {  // 2-bits
-        case 0x0:
+    switch (status.busState) {  // 2-bit field
+        case I2cHardware::BUSSTATE_UNKNOWN:
             busState = I2cDriver_I2cBusState::UNKNOWN;
             break;
-        case 0x1:
+        case I2cHardware::BUSSTATE_IDLE:
             busState = I2cDriver_I2cBusState::IDLE;
             break;
-        case 0x2:
+        case I2cHardware::BUSSTATE_OWNER:
             busState = I2cDriver_I2cBusState::OWNER;
             break;
-        case 0x3:
+        case I2cHardware::BUSSTATE_BUSY:
             busState = I2cDriver_I2cBusState::BUSY;
             break;
         default:
@@ -617,7 +631,7 @@ void I2cDriver::readImpl(U32 addr, Fw::Buffer& buffer, bool queueDma) {
     FW_ASSERT(buffer.getSize() <= SAMD21_I2C_MAX_DMA_PAYLOAD_SIZE, buffer.getSize());
 
     // We only support 7-bit address mode
-    FW_ASSERT((addr & ~0x7F) == 0, addr);
+    FW_ASSERT((addr & ~I2cHardware::MAX_ADDRESS_7BIT) == 0, addr);
 
     if (queueDma) {
         this->queueReadDma();
@@ -637,7 +651,7 @@ void I2cDriver::writeImpl(U32 addr, Fw::Buffer& buffer, bool generateStopConditi
     FW_ASSERT(buffer.getSize() > 0);
 
     // We only support 7-bit address mode
-    FW_ASSERT((addr & ~0x7F) == 0, addr);
+    FW_ASSERT((addr & ~I2cHardware::MAX_ADDRESS_7BIT) == 0, addr);
 
     // Queue up a DMA operation to write the data to the device
     this->queueWriteDma();

@@ -182,7 +182,7 @@ class I2cDriver final : public I2cDriverComponentBase {
 
     //! Handler for command CLEAR_ERRORS
     //!
-    //! Clear the [I2cBusErrorFlags] channel
+    //! Clear the [BusErrorCount] channel and re-arm the throttled warning events
     void CLEAR_ERRORS_cmdHandler(FwOpcodeType opCode,  //!< The opcode
                                  U32 cmdSeq            //!< The command sequence number
                                  ) override;

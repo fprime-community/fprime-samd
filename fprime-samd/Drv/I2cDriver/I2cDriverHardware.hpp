@@ -19,6 +19,21 @@
 namespace Samd21 {
 namespace I2cHardware {
 
+//! STATUS.BUSSTATE field values (datasheet §29.10.6)
+static constexpr U8 BUSSTATE_UNKNOWN = 0x0;
+static constexpr U8 BUSSTATE_IDLE = 0x1;
+static constexpr U8 BUSSTATE_OWNER = 0x2;
+static constexpr U8 BUSSTATE_BUSY = 0x3;
+
+//! Largest 7-bit I2C address
+static constexpr U32 MAX_ADDRESS_7BIT = 0x7F;
+
+//! Position of the 7-bit address within the ADDR.ADDR byte (R/W bit sits below it)
+static constexpr U32 ADDRESS_SHIFT = 1;
+
+//! R/W bit within ADDR.ADDR: set requests a read
+static constexpr U32 ADDRESS_READ_BIT = 0x1;
+
 //! Snapshot of the interrupt-relevant SERCOM I2CM flags, read once at the top
 //! of the ISR. Booleans decode the raw INTFLAG/STATUS register bits so the
 //! component's ISR logic never touches hardware directly.
@@ -36,7 +51,7 @@ struct I2cInterruptStatus {
 
 //! Snapshot of the SERCOM I2CM status used to build the periodic telemetry.
 struct I2cBusStatus {
-    U8 busState;       //!< STATUS.BUSSTATE (2-bit): 0=UNKNOWN 1=IDLE 2=OWNER 3=BUSY
+    U8 busState;       //!< STATUS.BUSSTATE (2-bit): see BUSSTATE_*
     bool clockHold;    //!< STATUS.CLKHOLD
     bool rxNack;       //!< STATUS.RXNACK
     bool slaveOnBus;   //!< INTFLAG.SB

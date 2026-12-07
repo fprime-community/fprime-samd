@@ -7,6 +7,7 @@
 #ifndef Samd21_Seq_HPP
 #define Samd21_Seq_HPP
 
+#include <limits>
 #include "Fw/Types/Serializable.hpp"
 #include "SeqConfig/SeqNamesEnumAc.hpp"
 #include "fprime-samd/Svc/Seq/SeqComponentAc.hpp"
@@ -144,7 +145,7 @@ class Seq final : public SeqComponentBase {
     // Member state
     // ----------------------------------------------------------------------
 
-    static_assert(SeqNames::NUM_CONSTANTS < 255, "Samd21::Seq does not support >255 tables");
+    static_assert(SeqNames::NUM_CONSTANTS < std::numeric_limits<U8>::max(), "Samd21::Seq does not support >255 tables");
 
     enum class State : U8 {
         IDLE,
