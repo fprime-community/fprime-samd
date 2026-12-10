@@ -25,8 +25,8 @@ AdcDriver::AdcDriver(const char* const compName)
       m_pendingPortNum(0) {
     // Initialize channel arrays
     for (FwIndexType i = 0; i < ADC_CHANNEL_COUNT; i++) {
-        m_channels[i] = AdcChannel::AIN0;
-        m_channelConfigured[i] = false;
+        m_channels[i] = AdcChannel::UNCONFIGURED;
+        m_queued[i] = false;
     }
     // Note: s_instance is set in configure() to ensure only configured driver handles interrupts
 }
@@ -72,7 +72,8 @@ void AdcDriver::configure(VoltageReference ref, Resolution res, SampleCount samp
 void AdcDriver::configureChannel(FwIndexType portNum, AdcChannel channel) {
     FW_ASSERT(m_configured);
     FW_ASSERT((0 <= portNum) && (portNum < ADC_CHANNEL_COUNT), static_cast<FwAssertArgType>(portNum));
-    FW_ASSERT(!m_channelConfigured[portNum], static_cast<FwAssertArgType>(portNum));
+    FW_ASSERT(m_channels[portNum] == AdcChannel::UNCONFIGURED, static_cast<FwAssertArgType>(portNum));
+    FW_ASSERT(channel != AdcChannel::UNCONFIGURED, static_cast<FwAssertArgType>(portNum));
 
     // Note: Pin muxing should be configured in topology BEFORE calling this for external channels (AIN0-AIN19)
     // Use Samd21::PinMux::configure(PINMUX_xxx) in instances.fpp
@@ -85,7 +86,6 @@ void AdcDriver::configureChannel(FwIndexType portNum, AdcChannel channel) {
 
     // Store channel mapping in component state
     m_channels[portNum] = channel;
-    m_channelConfigured[portNum] = true;
 }
 
 // ----------------------------------------------------------------------
@@ -97,25 +97,22 @@ Samd21::AdcStatus AdcDriver::readAdc_handler(FwIndexType portNum) {
     if (!m_configured) {
         return Samd21::AdcStatus::ADC_NOT_CONFIGURED;
     }
-    if (!m_channelConfigured[portNum]) {
+    if (m_channels[portNum] == AdcChannel::UNCONFIGURED) {
         return Samd21::AdcStatus::ADC_INVALID_CHANNEL;
     }
 
-    // Check if ADC is already busy
-    if (m_state != State::IDLE) {
+    // Each port may have only one request outstanding (in flight or queued)
+    if (m_queued[portNum] || ((m_state != State::IDLE) && (m_pendingPortNum == portNum))) {
         return Samd21::AdcStatus::ADC_BUSY;
     }
 
-    // Select input channel with configured gain via HAL
-    AdcHardware::AdcHal::selectChannel(m_channels[portNum], m_gain);
+    // ADC is converting for another port: queue this request, activeIn starts it later
+    if (m_state != State::IDLE) {
+        m_queued[portNum] = true;
+        return Samd21::AdcStatus::ADC_OK;
+    }
 
-    // Transition to CONVERTING state
-    m_state = State::CONVERTING;
-    m_pendingPortNum = portNum;
-
-    // Start conversion via HAL (interrupt will fire when complete)
-    AdcHardware::AdcHal::startConversion();
-
+    this->startConversion(portNum);
     return Samd21::AdcStatus::ADC_OK;
 }
 
@@ -134,12 +131,46 @@ bool AdcDriver::activeIn_handler(FwIndexType portNum, U32 context) {
 
         m_state = State::IDLE;
 
+        // Start the next queued request before delivering, so a client that re-requests
+        // from its result handler goes behind the ports already waiting
+        this->startNextQueued(portNumToReport);
+
         this->adcResult_out(portNumToReport, resultToReport, status);
     } else {
         return false;
     }
 
     return true;
+}
+
+// ----------------------------------------------------------------------
+// Private helpers
+// ----------------------------------------------------------------------
+
+void AdcDriver::startConversion(FwIndexType portNum) {
+    FW_ASSERT(m_state == State::IDLE, static_cast<FwAssertArgType>(m_state));
+
+    // Select input channel with configured gain via HAL
+    AdcHardware::AdcHal::selectChannel(m_channels[portNum], m_gain);
+
+    // Transition to CONVERTING state
+    m_state = State::CONVERTING;
+    m_pendingPortNum = portNum;
+
+    // Start conversion via HAL (interrupt will fire when complete)
+    AdcHardware::AdcHal::startConversion();
+}
+
+void AdcDriver::startNextQueued(FwIndexType lastPortNum) {
+    // Round-robin from the port after the one just served, so no port is starved
+    for (FwIndexType i = 1; i <= ADC_CHANNEL_COUNT; i++) {
+        const FwIndexType portNum = static_cast<FwIndexType>((lastPortNum + i) % ADC_CHANNEL_COUNT);
+        if (m_queued[portNum]) {
+            m_queued[portNum] = false;
+            this->startConversion(portNum);
+            return;
+        }
+    }
 }
 
 // ----------------------------------------------------------------------
