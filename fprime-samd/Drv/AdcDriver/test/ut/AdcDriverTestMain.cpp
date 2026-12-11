@@ -82,6 +82,12 @@ TEST(ConfigureChannel, Rebind) {
     tester.testConfigureChannelRebind();
 }
 
+TEST(ConfigureChannel, Unconfigured) {
+    COMMENT("configureChannel() asserts when binding a port to UNCONFIGURED");
+    Samd21::AdcDriverTester tester;
+    tester.testConfigureChannelUnconfigured();
+}
+
 TEST(ConfigureChannel, OutOfRange) {
     COMMENT("configureChannel() asserts on port indices ADC_CHANNEL_COUNT and -1");
     Samd21::AdcDriverTester tester;
@@ -105,9 +111,21 @@ TEST(Conversion, ChannelNotConfigured) {
 }
 
 TEST(Conversion, Busy) {
-    COMMENT("readAdc() while conversion pending returns BUSY");
+    COMMENT("readAdc() while the same port's conversion is pending returns BUSY");
     Samd21::AdcDriverTester tester;
     tester.testConversionBusy();
+}
+
+TEST(Conversion, Queued) {
+    COMMENT("readAdc() on another port while converting is queued and started after delivery");
+    Samd21::AdcDriverTester tester;
+    tester.testConversionQueued();
+}
+
+TEST(Conversion, QueuedRoundRobin) {
+    COMMENT("Queued requests are served in round-robin port order");
+    Samd21::AdcDriverTester tester;
+    tester.testConversionQueuedRoundRobin();
 }
 
 // ----------------------------------------------------------------------

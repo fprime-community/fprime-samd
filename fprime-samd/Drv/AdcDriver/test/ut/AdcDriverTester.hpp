@@ -43,12 +43,15 @@ class AdcDriverTester : public AdcDriverGTestBase {
     void testConfigureChannelLastPort();
     void testConfigureChannelBeforeConfigure();
     void testConfigureChannelRebind();
+    void testConfigureChannelUnconfigured();
     void testConfigureChannelOutOfRange();
 
     // ADC conversion: error cases (readAdc validation)
     void testConversionNotConfigured();
     void testConversionChannelNotConfigured();
     void testConversionBusy();
+    void testConversionQueued();
+    void testConversionQueuedRoundRobin();
 
     // ADC conversion: completion flow (full end-to-end)
     void testConversionCompletion();

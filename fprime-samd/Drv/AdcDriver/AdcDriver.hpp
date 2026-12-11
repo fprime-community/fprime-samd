@@ -73,9 +73,10 @@ class AdcDriver final : public AdcDriverComponentBase {
         AIN17 = 17,
         AIN18 = 18,
         AIN19 = 19,
-        TEMP = 0x18,        //!< Internal temperature sensor (requires SYSCTRL->VREF.TSEN enabled)
-        BANDGAP = 0x19,     //!< Internal bandgap reference (requires SYSCTRL->VREF.BGOUTEN enabled)
-        SCALEDIOVCC = 0x1A  //!< Scaled IOVCC (1/4 of IOVCC)
+        TEMP = 0x18,         //!< Internal temperature sensor (requires SYSCTRL->VREF.TSEN enabled)
+        BANDGAP = 0x19,      //!< Internal bandgap reference (requires SYSCTRL->VREF.BGOUTEN enabled)
+        SCALEDIOVCC = 0x1A,  //!< Scaled IOVCC (1/4 of IOVCC)
+        UNCONFIGURED = 0xFF  //!< Port not bound to a channel (driver-internal; not a valid MUXPOS)
     };
 
     // ----------------------------------------------------------------------
@@ -101,7 +102,7 @@ class AdcDriver final : public AdcDriverComponentBase {
 
     //! Configure a specific ADC channel for a port
     //! \param portNum Port index (0 to ADC_CHANNEL_COUNT-1)
-    //! \param channel ADC input channel (AIN0-AIN19)
+    //! \param channel ADC input channel (AIN0-AIN19, TEMP, BANDGAP, SCALEDIOVCC; not UNCONFIGURED)
     void configureChannel(FwIndexType portNum, AdcChannel channel);
 
     //! Interrupt handler called from ADC_Handler ISR
@@ -117,6 +118,7 @@ class AdcDriver final : public AdcDriverComponentBase {
 
     //! Handler implementation for readAdc - starts ADC conversion asynchronously
     //! \param portNum The port number
+    //! Starts the conversion now if the ADC is idle, otherwise queues it behind the one in flight
     //! \return Status code (ADC_OK, ADC_BUSY, ADC_NOT_CONFIGURED, ADC_INVALID_CHANNEL)
     Samd21::AdcStatus readAdc_handler(FwIndexType portNum) override;
 
@@ -126,13 +128,23 @@ class AdcDriver final : public AdcDriverComponentBase {
     bool activeIn_handler(FwIndexType portNum, U32 context) override;
 
     // ----------------------------------------------------------------------
+    // Private helpers
+    // ----------------------------------------------------------------------
+
+    //! Select the port's channel and start a conversion. ADC must be IDLE.
+    void startConversion(FwIndexType portNum);
+
+    //! Start the first queued request after lastPortNum (round-robin), if any
+    void startNextQueued(FwIndexType lastPortNum);
+
+    // ----------------------------------------------------------------------
     // Member variables
     // ----------------------------------------------------------------------
 
-    bool m_configured;                            //!< ADC peripheral initialized
-    U8 m_gain;                                    //!< ADC gain setting
-    AdcChannel m_channels[ADC_CHANNEL_COUNT];     //!< Port-to-channel mapping
-    bool m_channelConfigured[ADC_CHANNEL_COUNT];  //!< Track which ports configured
+    bool m_configured;                         //!< ADC peripheral initialized
+    U8 m_gain;                                 //!< ADC gain setting
+    AdcChannel m_channels[ADC_CHANNEL_COUNT];  //!< Port-to-channel mapping (UNCONFIGURED when not bound)
+    bool m_queued[ADC_CHANNEL_COUNT];          //!< Ports waiting for the ADC (main context only)
 
     //! Async conversion state machine
     //!
@@ -142,13 +154,13 @@ class AdcDriver final : public AdcDriverComponentBase {
     //! because each transition below has exactly one writer and that writer only
     //! acts on the state left by the *other* side, so the two contexts can never
     //! observe or mutate the same field at the same time:
-    //!   IDLE -> CONVERTING            written by readAdc_handler (main)
+    //!   IDLE -> CONVERTING            written by readAdc_handler/activeIn_handler (main)
     //!   CONVERTING -> COMPLETE*       written by handleInterrupt (ISR)
     //!   COMPLETE* -> IDLE             written by activeIn_handler (main)
     //! m_lastResult/m_pendingPortNum follow the same rule: the ISR writes
     //! m_lastResult strictly before publishing COMPLETE*, and activeIn_handler only
     //! reads it after observing COMPLETE*; m_pendingPortNum is written by main
-    //! context only and read by main context only. If a new transition or a third
+    //! context only and read by main context only, as is m_queued. If a new transition or a third
     //! reader/writer (e.g. a timeout/abort path) is ever added, re-verify this
     //! single-writer-per-phase invariant still holds, or add a CriticalSection.
     enum class State : U8 {

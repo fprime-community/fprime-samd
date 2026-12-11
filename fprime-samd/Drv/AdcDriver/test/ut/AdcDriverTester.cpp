@@ -178,6 +178,13 @@ void AdcDriverTester::testConfigureChannelRebind() {
     ASSERT_DEATH_IF_SUPPORTED(this->component.configureChannel(0, AdcDriver::AdcChannel::AIN1), "Assert:");
 }
 
+void AdcDriverTester::testConfigureChannelUnconfigured() {
+    REQUIREMENT("SAMD21-ADC-002: The AdcDriver shall reject binding a port to the UNCONFIGURED channel");
+    this->resetTest();
+    this->configureStandard();
+    ASSERT_DEATH_IF_SUPPORTED(this->component.configureChannel(0, AdcDriver::AdcChannel::UNCONFIGURED), "Assert:");
+}
+
 void AdcDriverTester::testConfigureChannelOutOfRange() {
     REQUIREMENT("SAMD21-ADC-002: The AdcDriver shall reject binding a port index outside 0 to ADC_CHANNEL_COUNT-1");
     this->resetTest();
@@ -268,8 +275,8 @@ void AdcDriverTester::testConversionChannelNotConfigured() {
 
 void AdcDriverTester::testConversionBusy() {
     REQUIREMENT(
-        "SAMD21-ADC-003: The AdcDriver shall return ADC_BUSY if a conversion is already in progress on "
-        "any port");
+        "SAMD21-ADC-003: The AdcDriver shall return ADC_BUSY if the requesting port already has a "
+        "conversion in progress or queued");
     this->resetTest();
     this->configureStandard();
     this->component.configureChannel(0, AdcDriver::AdcChannel::AIN0);
@@ -289,6 +296,82 @@ void AdcDriverTester::testConversionBusy() {
 
     // No additional hardware start should have been called
     ASSERT_EQ(this->stub().startConversion_count, 1U);
+}
+
+void AdcDriverTester::testConversionQueued() {
+    REQUIREMENT(
+        "SAMD21-ADC-010: The AdcDriver shall queue a readAdc request made while another port's conversion is "
+        "in progress, and shall start it after the in-progress result is delivered");
+    this->resetTest();
+    this->configureStandard();
+    this->component.configureChannel(0, AdcDriver::AdcChannel::AIN0);
+    this->component.configureChannel(1, AdcDriver::AdcChannel::AIN1);
+    this->clearHistory();
+
+    ASSERT_EQ(this->invoke_to_readAdc(0), Samd21::AdcStatus::ADC_OK);
+
+    // Port 1 is accepted but must not touch hardware while port 0 converts
+    ASSERT_EQ(this->invoke_to_readAdc(1), Samd21::AdcStatus::ADC_OK);
+    ASSERT_EQ(this->stub().startConversion_count, 1U);
+
+    // A second request on the queued port is rejected
+    ASSERT_EQ(this->invoke_to_readAdc(1), Samd21::AdcStatus::ADC_BUSY);
+
+    // Delivering port 0's result starts port 1's conversion
+    this->simulateConversionComplete(100);
+    this->invoke_to_activeIn(0, 0);
+    this->assertAdcResult(1, 0, 100U, Samd21::AdcStatus::ADC_OK);
+    ASSERT_EQ(this->m_lastResultPort, 0);
+    ASSERT_EQ(this->stub().startConversion_count, 2U);
+    ASSERT_EQ(static_cast<U8>(this->stub().selected_channel), static_cast<U8>(AdcDriver::AdcChannel::AIN1));
+
+    // Port 0 may request again now; it queues behind port 1
+    ASSERT_EQ(this->invoke_to_readAdc(0), Samd21::AdcStatus::ADC_OK);
+    ASSERT_EQ(this->stub().startConversion_count, 2U);
+
+    this->simulateConversionComplete(200);
+    this->invoke_to_activeIn(0, 0);
+    this->assertAdcResult(2, 1, 200U, Samd21::AdcStatus::ADC_OK);
+    ASSERT_EQ(this->m_lastResultPort, 1);
+    ASSERT_EQ(this->stub().startConversion_count, 3U);
+    ASSERT_EQ(static_cast<U8>(this->stub().selected_channel), static_cast<U8>(AdcDriver::AdcChannel::AIN0));
+
+    this->simulateConversionComplete(300);
+    this->invoke_to_activeIn(0, 0);
+    this->assertAdcResult(3, 2, 300U, Samd21::AdcStatus::ADC_OK);
+    ASSERT_EQ(this->m_lastResultPort, 0);
+
+    // Queue drained: no further conversions start and the ADC is idle
+    ASSERT_EQ(this->stub().startConversion_count, 3U);
+    ASSERT_FALSE(this->invoke_to_activeIn(0, 0));
+}
+
+void AdcDriverTester::testConversionQueuedRoundRobin() {
+    REQUIREMENT(
+        "SAMD21-ADC-010: The AdcDriver shall serve queued requests in round-robin port order after the port "
+        "just served");
+    this->resetTest();
+    this->configureStandard();
+    const FwIndexType last = ADC_CHANNEL_COUNT - 1;
+    this->component.configureChannel(0, AdcDriver::AdcChannel::AIN0);
+    this->component.configureChannel(1, AdcDriver::AdcChannel::AIN1);
+    this->component.configureChannel(last, AdcDriver::AdcChannel::AIN2);
+    this->clearHistory();
+
+    // Port 1 converts; the last port and port 0 queue behind it
+    ASSERT_EQ(this->invoke_to_readAdc(1), Samd21::AdcStatus::ADC_OK);
+    ASSERT_EQ(this->invoke_to_readAdc(0), Samd21::AdcStatus::ADC_OK);
+    ASSERT_EQ(this->invoke_to_readAdc(last), Samd21::AdcStatus::ADC_OK);
+
+    // After port 1, the search goes upward and wraps: last port, then port 0
+    const FwIndexType expected[] = {1, last, 0};
+    for (FwSizeType i = 0; i < 3; i++) {
+        this->simulateConversionComplete(static_cast<U32>(i));
+        ASSERT_TRUE(this->invoke_to_activeIn(0, 0));
+        this->assertAdcResult(i + 1, i, static_cast<U32>(i), Samd21::AdcStatus::ADC_OK);
+        ASSERT_EQ(this->m_lastResultPort, expected[i]);
+    }
+    ASSERT_EQ(this->stub().startConversion_count, 3U);
 }
 
 void AdcDriverTester::testConversionMultipleChannels() {
