@@ -5,7 +5,7 @@ Directory: ../../..
 File                                       Lines    Exec  Cover   Missing
 ------------------------------------------------------------------------------
 lib/fprime-samd/fprime-samd/Drv/AdcDriver/AdcDriver.cpp
-                                              70      70   100%
+                                              85      85   100%
 lib/fprime-samd/fprime-samd/Drv/GpioDriver/GpioDriver.cpp
                                               50      50   100%
 lib/fprime-samd/fprime-samd/Drv/I2cDriver/I2cDriver.cpp
@@ -69,5 +69,5 @@ lib/fprime-samd/fprime-samd/Svc/Types/PrmRecord.cpp
 lib/fprime-samd/fprime-samd/Svc/Types/PrmRecord.hpp
                                                6       6   100%
 ------------------------------------------------------------------------------
-TOTAL                                       2317    2267    97%
+TOTAL                                       2332    2282    97%
 ------------------------------------------------------------------------------

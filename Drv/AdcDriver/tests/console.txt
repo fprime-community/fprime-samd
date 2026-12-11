@@ -1,10 +1,10 @@
 # unit-test console output: Drv/AdcDriver
 
 ==============================================================================
-PASSED  fprime-samd_Drv_AdcDriver_ut_exe  (1.06s)
+PASSED  fprime-samd_Drv_AdcDriver_ut_exe  (1.98s)
 ==============================================================================
-[STest::Random] Generated seed 24064 from system time
-[==========] Running 27 tests from 4 test suites.
+[STest::Random] Generated seed 368592 from system time
+[==========] Running 30 tests from 4 test suites.
 [----------] Global test environment set-up.
 [----------] 7 tests from Configure
 [ RUN      ] Configure.Configure
@@ -66,7 +66,7 @@ configure() asserts when averaging (samples > 1) is paired with 8- or 10-bit res
 ***************************************
 (RQ)       SAMD21-ADC-001: The AdcDriver shall reject hardware averaging with a resolution other than 12-bit, since averaged results are always 12-bit
 ***************************************
-[       OK ] Configure.AveragingBadRes (356 ms)
+[       OK ] Configure.AveragingBadRes (407 ms)
 [ RUN      ] Configure.Twice
 
 ***************************************
@@ -76,10 +76,10 @@ configure() asserts when called a second time (singleton)
 ***************************************
 (RQ)       SAMD21-ADC-001: The AdcDriver shall reject a second configure() of the ADC peripheral
 ***************************************
-[       OK ] Configure.Twice (116 ms)
-[----------] 7 tests from Configure (473 ms total)
+[       OK ] Configure.Twice (214 ms)
+[----------] 7 tests from Configure (623 ms total)
 
-[----------] 5 tests from ConfigureChannel
+[----------] 6 tests from ConfigureChannel
 [ RUN      ] ConfigureChannel.Comprehensive
 
 ***************************************
@@ -109,7 +109,7 @@ configureChannel() asserts before configure()
 ***************************************
 (RQ)       SAMD21-ADC-002: The AdcDriver shall reject binding a channel before the peripheral is configured
 ***************************************
-[       OK ] ConfigureChannel.BeforeConfigure (109 ms)
+[       OK ] ConfigureChannel.BeforeConfigure (206 ms)
 [ RUN      ] ConfigureChannel.Rebind
 
 ***************************************
@@ -119,7 +119,17 @@ configureChannel() asserts when re-binding an already bound port
 ***************************************
 (RQ)       SAMD21-ADC-002: The AdcDriver shall reject re-binding a port that is already bound
 ***************************************
-[       OK ] ConfigureChannel.Rebind (126 ms)
+[       OK ] ConfigureChannel.Rebind (203 ms)
+[ RUN      ] ConfigureChannel.Unconfigured
+
+***************************************
+configureChannel() asserts when binding a port to UNCONFIGURED
+***************************************
+
+***************************************
+(RQ)       SAMD21-ADC-002: The AdcDriver shall reject binding a port to the UNCONFIGURED channel
+***************************************
+[       OK ] ConfigureChannel.Unconfigured (211 ms)
 [ RUN      ] ConfigureChannel.OutOfRange
 
 ***************************************
@@ -129,10 +139,10 @@ configureChannel() asserts on port indices ADC_CHANNEL_COUNT and -1
 ***************************************
 (RQ)       SAMD21-ADC-002: The AdcDriver shall reject binding a port index outside 0 to ADC_CHANNEL_COUNT-1
 ***************************************
-[       OK ] ConfigureChannel.OutOfRange (252 ms)
-[----------] 5 tests from ConfigureChannel (487 ms total)
+[       OK ] ConfigureChannel.OutOfRange (422 ms)
+[----------] 6 tests from ConfigureChannel (1044 ms total)
 
-[----------] 8 tests from Conversion
+[----------] 10 tests from Conversion
 [ RUN      ] Conversion.NotConfigured
 
 ***************************************
@@ -156,13 +166,33 @@ readAdc() on unconfigured channel returns INVALID_CHANNEL
 [ RUN      ] Conversion.Busy
 
 ***************************************
-readAdc() while conversion pending returns BUSY
+readAdc() while the same port's conversion is pending returns BUSY
 ***************************************
 
 ***************************************
-(RQ)       SAMD21-ADC-003: The AdcDriver shall return ADC_BUSY if a conversion is already in progress on any port
+(RQ)       SAMD21-ADC-003: The AdcDriver shall return ADC_BUSY if the requesting port already has a conversion in progress or queued
 ***************************************
 [       OK ] Conversion.Busy (0 ms)
+[ RUN      ] Conversion.Queued
+
+***************************************
+readAdc() on another port while converting is queued and started after delivery
+***************************************
+
+***************************************
+(RQ)       SAMD21-ADC-010: The AdcDriver shall queue a readAdc request made while another port's conversion is in progress, and shall start it after the in-progress result is delivered
+***************************************
+[       OK ] Conversion.Queued (0 ms)
+[ RUN      ] Conversion.QueuedRoundRobin
+
+***************************************
+Queued requests are served in round-robin port order
+***************************************
+
+***************************************
+(RQ)       SAMD21-ADC-010: The AdcDriver shall serve queued requests in round-robin port order after the port just served
+***************************************
+[       OK ] Conversion.QueuedRoundRobin (0 ms)
 [ RUN      ] Conversion.Completion
 
 ***************************************
@@ -221,7 +251,7 @@ Multiple activeIn() calls while idle do not produce spurious results
 (RQ)       SAMD21-ADC-006: The AdcDriver shall deliver every conversion result exactly once from the main context (via activeIn)
 ***************************************
 [       OK ] Conversion.MultipleactiveInIdle (0 ms)
-[----------] 8 tests from Conversion (0 ms total)
+[----------] 10 tests from Conversion (1 ms total)
 
 [----------] 7 tests from Interrupt
 [ RUN      ] Interrupt.ResultReady
@@ -294,9 +324,9 @@ handleInterrupt() spurious interrupt with overrun flag clears flags and doesn't 
 (RQ)       SAMD21-ADC-007: The AdcDriver shall ignore spurious interrupts (flags set with nothing requested) without corrupting driver state
 ***************************************
 [       OK ] Interrupt.SpuriousWithOverrun (0 ms)
-[----------] 7 tests from Interrupt (0 ms total)
+[----------] 7 tests from Interrupt (1 ms total)
 
 [----------] Global test environment tear-down
-[==========] 27 tests from 4 test suites ran. (962 ms total)
-[  PASSED  ] 27 tests.
+[==========] 30 tests from 4 test suites ran. (1671 ms total)
+[  PASSED  ] 30 tests.
 
