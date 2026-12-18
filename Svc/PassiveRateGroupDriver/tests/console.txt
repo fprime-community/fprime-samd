@@ -1,9 +1,9 @@
 # unit-test console output: Svc/PassiveRateGroupDriver
 
 ==============================================================================
-PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (1.13s)
+PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (0.91s)
 ==============================================================================
-[STest::Random] Generated seed 203136 from system time
+[STest::Random] Generated seed 573911 from system time
 [==========] Running 12 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 9 tests from Nominal
@@ -12,7 +12,7 @@ PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (1.13s)
 ***************************************
 (RQ)       SAMD21-RGDRIVER-001
 ***************************************
-[       OK ] Nominal.testDeploymentDividers (5 ms)
+[       OK ] Nominal.testDeploymentDividers (4 ms)
 [ RUN      ] Nominal.testOffsets
 
 ***************************************
@@ -65,7 +65,7 @@ PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (1.13s)
 (RQ)       SAMD21-RGDRIVER-006
 ***************************************
 [       OK ] Nominal.testLargeCommonDivisors (0 ms)
-[----------] 9 tests from Nominal (35 ms total)
+[----------] 9 tests from Nominal (32 ms total)
 
 [----------] 3 tests from OffNominal
 [ RUN      ] OffNominal.testNotConfiguredAsserts
@@ -73,22 +73,22 @@ PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (1.13s)
 ***************************************
 (RQ)       SAMD21-RGDRIVER-006
 ***************************************
-[       OK ] OffNominal.testNotConfiguredAsserts (224 ms)
+[       OK ] OffNominal.testNotConfiguredAsserts (159 ms)
 [ RUN      ] OffNominal.testOffsetNotBelowDivisorAsserts
 
 ***************************************
 (RQ)       SAMD21-RGDRIVER-006
 ***************************************
-[       OK ] OffNominal.testOffsetNotBelowDivisorAsserts (629 ms)
+[       OK ] OffNominal.testOffsetNotBelowDivisorAsserts (542 ms)
 [ RUN      ] OffNominal.testRolloverOverflowAsserts
 
 ***************************************
 (RQ)       SAMD21-RGDRIVER-006
 ***************************************
-[       OK ] OffNominal.testRolloverOverflowAsserts (213 ms)
-[----------] 3 tests from OffNominal (1066 ms total)
+[       OK ] OffNominal.testRolloverOverflowAsserts (155 ms)
+[----------] 3 tests from OffNominal (858 ms total)
 
 [----------] Global test environment tear-down
-[==========] 12 tests from 2 test suites ran. (1102 ms total)
+[==========] 12 tests from 2 test suites ran. (891 ms total)
 [  PASSED  ] 12 tests.
 

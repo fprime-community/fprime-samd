@@ -4,88 +4,88 @@
   "passed": 23,
   "failed": 0,
   "skipped": 0,
-  "duration": 13.529,
+  "duration": 10.462,
   "report": "tests/index.html",
   "cases": [
     {
       "name": "fprime-samd_Drv_AdcDriver_ut_exe",
       "status": "passed",
-      "duration": 1.98
+      "duration": 1.552
     },
     {
       "name": "fprime-samd_Drv_RtcDriver_ut_exe",
       "status": "passed",
-      "duration": 0.903
+      "duration": 0.648
     },
     {
       "name": "fprime-samd_Drv_UsartDriver_ut_exe",
       "status": "passed",
-      "duration": 1.822
+      "duration": 1.379
     },
     {
       "name": "fprime-samd_Drv_I2cDriver_ut_exe",
       "status": "passed",
-      "duration": 0.069
+      "duration": 0.059
     },
     {
       "name": "fprime-samd_Drv_SpiDriver_ut_exe",
       "status": "passed",
-      "duration": 2.538
+      "duration": 2.048
     },
     {
       "name": "fprime-samd_Drv_GpioDriver_ut_exe",
       "status": "passed",
-      "duration": 0.027
+      "duration": 0.025
     },
     {
       "name": "fprime-samd_Drv_SystemInfo_ut_exe",
       "status": "passed",
-      "duration": 0.031
+      "duration": 0.027
     },
     {
       "name": "fprime-samd_Svc_FatalHandler_ut_exe",
       "status": "passed",
-      "duration": 0.482
+      "duration": 0.358
     },
     {
       "name": "fprime-samd_Svc_ProcTime_ut_exe",
       "status": "passed",
-      "duration": 0.032
+      "duration": 0.019
     },
     {
       "name": "fprime-samd_Svc_ThinBufferManager_ut_exe",
       "status": "passed",
-      "duration": 0.03
+      "duration": 0.027
     },
     {
       "name": "fprime-samd_Svc_PassiveEventManager_ut_exe",
       "status": "passed",
-      "duration": 0.119
+      "duration": 0.058
     },
     {
       "name": "fprime-samd_Svc_Framer_ut_exe",
       "status": "passed",
-      "duration": 0.035
+      "duration": 0.027
     },
     {
       "name": "fprime-samd_Svc_TmFramer_ut_exe",
       "status": "passed",
-      "duration": 1.989
+      "duration": 1.486
     },
     {
       "name": "fprime-samd_Svc_FprimeRouter_ut_exe",
       "status": "passed",
-      "duration": 0.057
+      "duration": 0.041
     },
     {
       "name": "fprime-samd_Svc_PassiveRateGroupDriver_ut_exe",
       "status": "passed",
-      "duration": 1.129
+      "duration": 0.914
     },
     {
       "name": "fprime-samd_Svc_PassiveCycler_ut_exe",
       "status": "passed",
-      "duration": 0.037
+      "duration": 0.036
     },
     {
       "name": "fprime-samd_Svc_SyncFramer_ut_exe",
@@ -95,32 +95,32 @@
     {
       "name": "fprime-samd_Svc_SyncTmFramer_ut_exe",
       "status": "passed",
-      "duration": 1.972
+      "duration": 1.545
     },
     {
       "name": "fprime-samd_Svc_Seq_ut_exe",
       "status": "passed",
-      "duration": 0.054
+      "duration": 0.04
     },
     {
       "name": "fprime-samd_Svc_StaticTlmPacketizer_ut_exe",
       "status": "passed",
-      "duration": 0.035
+      "duration": 0.027
     },
     {
       "name": "fprime-samd_Svc_StaticCmdDispatcher_ut_exe",
       "status": "passed",
-      "duration": 0.033
+      "duration": 0.026
     },
     {
       "name": "fprime-samd_Svc_StaticPrmDb_ut_exe",
       "status": "passed",
-      "duration": 0.081
+      "duration": 0.053
     },
     {
       "name": "fprime-samd_Svc_PrmStorage_ut_exe",
       "status": "passed",
-      "duration": 0.041
+      "duration": 0.032
     }
   ]
 }

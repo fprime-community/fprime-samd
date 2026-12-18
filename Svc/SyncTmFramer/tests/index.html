@@ -32,7 +32,7 @@ pre {
   white-space: pre-wrap; word-break: break-word;
 }
 .empty { color: #57606a; padding: 0.75rem 1rem; border-top: 1px solid #d0d7de; margin: 0; }
-</style></head><body><h1>Unit-test console output &mdash; <code>Svc/SyncTmFramer</code></h1><div class="meta"><span class="pill passed">passed</span> 1 passed &middot; 1.97s &middot; <a href="../../../index.html">← back to the module list</a> &middot; <a href="console.txt">plain text</a></div><details><summary><span class="pill passed">passed</span><span class="name">fprime-samd_Svc_SyncTmFramer_ut_exe</span><span class="time">1.97s</span></summary><pre>[STest::Random] Generated seed 401451 from system time
+</style></head><body><h1>Unit-test console output &mdash; <code>Svc/SyncTmFramer</code></h1><div class="meta"><span class="pill passed">passed</span> 1 passed &middot; 1.55s &middot; <a href="../../../index.html">← back to the module list</a> &middot; <a href="console.txt">plain text</a></div><details><summary><span class="pill passed">passed</span><span class="name">fprime-samd_Svc_SyncTmFramer_ut_exe</span><span class="time">1.55s</span></summary><pre>[STest::Random] Generated seed 556784 from system time
 [==========] Running 8 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 5 tests from Nominal
@@ -47,26 +47,26 @@ pre {
 ***************************************
 (RQ)       SAMD21-SYNCTMFRAMER-002: SyncTmFramer shall frame every packet size from the descriptor size up to FW_COM_BUFFER_MAX_SIZE that leaves the data field exactly full or with room for an idle packet
 ***************************************
-[       OK ] Nominal.testPacketSizes (64 ms)
+[       OK ] Nominal.testPacketSizes (45 ms)
 [ RUN      ] Nominal.testGroundDeframes
 
 ***************************************
 (RQ)       SAMD21-SYNCTMFRAMER-003: A frame sent by SyncTmFramer shall carry a FECF that detects any single corrupted bit
 ***************************************
-[       OK ] Nominal.testGroundDeframes (26 ms)
+[       OK ] Nominal.testGroundDeframes (22 ms)
 [ RUN      ] Nominal.testCounts
 
 ***************************************
 (RQ)       SAMD21-SYNCTMFRAMER-004: SyncTmFramer shall increment its frame counts (mod 256) and its Space Packet sequence count (mod 16384) after each frame, and send the whole frame before comPacketIn returns
 ***************************************
-[       OK ] Nominal.testCounts (1853 ms)
+[       OK ] Nominal.testCounts (1455 ms)
 [ RUN      ] Nominal.testDrvConnectedNoOp
 
 ***************************************
 (RQ)       SAMD21-SYNCTMFRAMER-008: SyncTmFramer shall frame packets without waiting for drvConnected, and drvConnected shall have no effect
 ***************************************
 [       OK ] Nominal.testDrvConnectedNoOp (0 ms)
-[----------] 5 tests from Nominal (1947 ms total)
+[----------] 5 tests from Nominal (1524 ms total)
 
 [----------] 3 tests from OffNominal
 [ RUN      ] OffNominal.testRejectedSizes
@@ -90,6 +90,6 @@ pre {
 [----------] 3 tests from OffNominal (0 ms total)
 
 [----------] Global test environment tear-down
-[==========] 8 tests from 2 test suites ran. (1948 ms total)
+[==========] 8 tests from 2 test suites ran. (1525 ms total)
 [  PASSED  ] 8 tests.
 </pre></details></body></html>

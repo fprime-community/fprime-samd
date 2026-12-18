@@ -1,9 +1,9 @@
 # unit-test console output: Svc/TmFramer
 
 ==============================================================================
-PASSED  fprime-samd_Svc_TmFramer_ut_exe  (1.99s)
+PASSED  fprime-samd_Svc_TmFramer_ut_exe  (1.49s)
 ==============================================================================
-[STest::Random] Generated seed 155910 from system time
+[STest::Random] Generated seed 50700 from system time
 [==========] Running 19 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 10 tests from Nominal
@@ -22,35 +22,35 @@ PASSED  fprime-samd_Svc_TmFramer_ut_exe  (1.99s)
 [ RUN      ] Nominal.PerApidSequenceCounts
 [       OK ] Nominal.PerApidSequenceCounts (0 ms)
 [ RUN      ] Nominal.FrameCountWrapAround
-[       OK ] Nominal.FrameCountWrapAround (19 ms)
+[       OK ] Nominal.FrameCountWrapAround (22 ms)
 [ RUN      ] Nominal.BufferPacketMatchesComPacket
 [       OK ] Nominal.BufferPacketMatchesComPacket (0 ms)
 [ RUN      ] Nominal.BufferPacketFillsFrame
 [       OK ] Nominal.BufferPacketFillsFrame (0 ms)
-[----------] 10 tests from Nominal (25 ms total)
+[----------] 10 tests from Nominal (26 ms total)
 
 [----------] 9 tests from OffNominal
 [ RUN      ] OffNominal.Backpressure
 [       OK ] OffNominal.Backpressure (0 ms)
 [ RUN      ] OffNominal.UnexpectedBufferReturn
-[       OK ] OffNominal.UnexpectedBufferReturn (212 ms)
+[       OK ] OffNominal.UnexpectedBufferReturn (154 ms)
 [ RUN      ] OffNominal.ApidTrackingOverflow
 [       OK ] OffNominal.ApidTrackingOverflow (0 ms)
 [ RUN      ] OffNominal.BufferPacketTooLarge
-[       OK ] OffNominal.BufferPacketTooLarge (218 ms)
+[       OK ] OffNominal.BufferPacketTooLarge (156 ms)
 [ RUN      ] OffNominal.BufferPacketDeadZone
-[       OK ] OffNominal.BufferPacketDeadZone (1289 ms)
+[       OK ] OffNominal.BufferPacketDeadZone (958 ms)
 [ RUN      ] OffNominal.BufferPacketBackpressure
 [       OK ] OffNominal.BufferPacketBackpressure (0 ms)
 [ RUN      ] OffNominal.ComPacketTooShort
 [       OK ] OffNominal.ComPacketTooShort (0 ms)
 [ RUN      ] OffNominal.BufferPacketTooShort
-[       OK ] OffNominal.BufferPacketTooShort (212 ms)
+[       OK ] OffNominal.BufferPacketTooShort (159 ms)
 [ RUN      ] OffNominal.FullFrameBeforeConnected
 [       OK ] OffNominal.FullFrameBeforeConnected (0 ms)
-[----------] 9 tests from OffNominal (1935 ms total)
+[----------] 9 tests from OffNominal (1431 ms total)
 
 [----------] Global test environment tear-down
-[==========] 19 tests from 2 test suites ran. (1960 ms total)
+[==========] 19 tests from 2 test suites ran. (1458 ms total)
 [  PASSED  ] 19 tests.
 

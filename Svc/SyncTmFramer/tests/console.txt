@@ -1,9 +1,9 @@
 # unit-test console output: Svc/SyncTmFramer
 
 ==============================================================================
-PASSED  fprime-samd_Svc_SyncTmFramer_ut_exe  (1.97s)
+PASSED  fprime-samd_Svc_SyncTmFramer_ut_exe  (1.55s)
 ==============================================================================
-[STest::Random] Generated seed 401451 from system time
+[STest::Random] Generated seed 556784 from system time
 [==========] Running 8 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 5 tests from Nominal
@@ -18,26 +18,26 @@ PASSED  fprime-samd_Svc_SyncTmFramer_ut_exe  (1.97s)
 ***************************************
 (RQ)       SAMD21-SYNCTMFRAMER-002: SyncTmFramer shall frame every packet size from the descriptor size up to FW_COM_BUFFER_MAX_SIZE that leaves the data field exactly full or with room for an idle packet
 ***************************************
-[       OK ] Nominal.testPacketSizes (64 ms)
+[       OK ] Nominal.testPacketSizes (45 ms)
 [ RUN      ] Nominal.testGroundDeframes
 
 ***************************************
 (RQ)       SAMD21-SYNCTMFRAMER-003: A frame sent by SyncTmFramer shall carry a FECF that detects any single corrupted bit
 ***************************************
-[       OK ] Nominal.testGroundDeframes (26 ms)
+[       OK ] Nominal.testGroundDeframes (22 ms)
 [ RUN      ] Nominal.testCounts
 
 ***************************************
 (RQ)       SAMD21-SYNCTMFRAMER-004: SyncTmFramer shall increment its frame counts (mod 256) and its Space Packet sequence count (mod 16384) after each frame, and send the whole frame before comPacketIn returns
 ***************************************
-[       OK ] Nominal.testCounts (1853 ms)
+[       OK ] Nominal.testCounts (1455 ms)
 [ RUN      ] Nominal.testDrvConnectedNoOp
 
 ***************************************
 (RQ)       SAMD21-SYNCTMFRAMER-008: SyncTmFramer shall frame packets without waiting for drvConnected, and drvConnected shall have no effect
 ***************************************
 [       OK ] Nominal.testDrvConnectedNoOp (0 ms)
-[----------] 5 tests from Nominal (1947 ms total)
+[----------] 5 tests from Nominal (1524 ms total)
 
 [----------] 3 tests from OffNominal
 [ RUN      ] OffNominal.testRejectedSizes
@@ -61,6 +61,6 @@ PASSED  fprime-samd_Svc_SyncTmFramer_ut_exe  (1.97s)
 [----------] 3 tests from OffNominal (0 ms total)
 
 [----------] Global test environment tear-down
-[==========] 8 tests from 2 test suites ran. (1948 ms total)
+[==========] 8 tests from 2 test suites ran. (1525 ms total)
 [  PASSED  ] 8 tests.
 
