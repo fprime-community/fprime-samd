@@ -26,6 +26,21 @@ extern "C" {
  */
 void SystemInit(void);
 
+/**
+ * \brief Optional hooks around the XOSC32K start-up wait in SystemInit() (SAMD21 with crystal only)
+ *
+ * Each has a weak no-op default. A project overrides one by providing a strong definition. The
+ * object holding the override must be force-linked (e.g. --whole-archive or deployment SOURCES),
+ * because the weak default already satisfies the reference. Not called in CRYSTALLESS builds.
+ *
+ * Start is called right after XOSC32K is enabled, Poll on every pass of the wait loop, and Done
+ * once XOSC32K is ready. The core runs on OSC8M/8 (1MHz) throughout, and .data/.bss are
+ * already initialized.
+ */
+void SystemInitXosc32kWaitStartHook(void);
+void SystemInitXosc32kWaitPollHook(void);
+void SystemInitXosc32kWaitDoneHook(void);
+
 #ifdef __cplusplus
 }
 #endif

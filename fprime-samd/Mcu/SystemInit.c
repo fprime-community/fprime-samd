@@ -53,6 +53,13 @@
 // Constants for Clock multiplexers
 #define GENERIC_CLOCK_MULTIPLEXER_DFLL48M (0u)
 
+#if !defined(__SAMD51__) && !defined(CRYSTALLESS)
+/* Default no-op XOSC32K wait hooks. A project overrides these with strong definitions. */
+__attribute__((weak)) void SystemInitXosc32kWaitStartHook(void) {}
+__attribute__((weak)) void SystemInitXosc32kWaitPollHook(void) {}
+__attribute__((weak)) void SystemInitXosc32kWaitDoneHook(void) {}
+#endif
+
 void SystemInit(void) {
 //***************** SAMD51 ************************//
 #if defined(__SAMD51__)
@@ -340,9 +347,12 @@ void SystemInit(void) {
                            SYSCTRL_XOSC32K_XTALEN | SYSCTRL_XOSC32K_EN32K;
     SYSCTRL->XOSC32K.bit.ENABLE = 1; /* separate call, as described in chapter 15.6.3 */
 
+    SystemInitXosc32kWaitStartHook();
     while ((SYSCTRL->PCLKSR.reg & SYSCTRL_PCLKSR_XOSC32KRDY) == 0) {
         /* Wait for oscillator stabilization */
+        SystemInitXosc32kWaitPollHook();
     }
+    SystemInitXosc32kWaitDoneHook();
 
 #endif
 
