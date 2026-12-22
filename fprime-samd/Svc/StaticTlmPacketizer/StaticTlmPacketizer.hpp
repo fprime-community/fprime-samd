@@ -64,6 +64,10 @@ class StaticTlmPacketizer final : public StaticTlmPacketizerComponentBase {
     //! Send a telemetry packet given its id
     Fw::Success sendPkt(FwTlmPacketizeIdType id);
 
+    //! Emit PacketNotFound. Kept out of line so the event's LogBuffer is only on the stack
+    //! when the event is logged, not reserved in sendPkt()'s frame on every send.
+    __attribute__((noinline)) void logPacketNotFound(FwTlmPacketizeIdType id);
+
     //! Given a telemetry id/value, write the value to the memory holding this value
     void writePoint(FwChanIdType id, const Fw::TlmBuffer& val);
 
