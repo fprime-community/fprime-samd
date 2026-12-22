@@ -35,8 +35,7 @@ void PassiveEventManager ::LogRecv_handler(FwIndexType portNum,
 
     // A maximum-size LogBuffer plus the packet header can exceed the com buffer capacity.
     // Drop the packet rather than asserting; a FATAL is still announced below.
-    Fw::SerializeStatus stat =
-        buf.serializeFrom(static_cast<FwPacketDescriptorType>(Fw::ComPacketType::FW_PACKET_LOG));
+    Fw::SerializeStatus stat = buf.serializeFrom(static_cast<FwPacketDescriptorType>(Fw::ComPacketType::FW_PACKET_LOG));
     if (Fw::FW_SERIALIZE_OK == stat) {
         stat = buf.serializeFrom(id);
     }
