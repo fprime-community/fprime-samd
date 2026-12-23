@@ -33,7 +33,7 @@ lib/fprime-samd/fprime-samd/Svc/Framer/Framer.cpp
 lib/fprime-samd/fprime-samd/Svc/PassiveCycler/PassiveCycler.cpp
                                               10      10   100%
 lib/fprime-samd/fprime-samd/Svc/PassiveEventManager/PassiveEventManager.cpp
-                                              15      15   100%
+                                              17      17   100%
 lib/fprime-samd/fprime-samd/Svc/PassiveRateGroupDriver/PassiveRateGroupDriver.cpp
                                               36      36   100%
 lib/fprime-samd/fprime-samd/Svc/PrmStorage/PrmStorage.cpp
@@ -53,7 +53,7 @@ lib/fprime-samd/fprime-samd/Svc/StaticMallocator/StaticMallocator.hpp
 lib/fprime-samd/fprime-samd/Svc/StaticPrmDb/StaticPrmDb.cpp
                                              252     252   100%
 lib/fprime-samd/fprime-samd/Svc/StaticTlmPacketizer/StaticTlmPacketizer.cpp
-                                              32      32   100%
+                                              35      35   100%
 lib/fprime-samd/fprime-samd/Svc/SyncFramer/SyncFramer.cpp
                                               25      25   100%
 lib/fprime-samd/fprime-samd/Svc/SyncTmFramer/SyncTmFramer.cpp
@@ -69,5 +69,5 @@ lib/fprime-samd/fprime-samd/Svc/Types/PrmRecord.cpp
 lib/fprime-samd/fprime-samd/Svc/Types/PrmRecord.hpp
                                                6       6   100%
 ------------------------------------------------------------------------------
-TOTAL                                       2332    2282    97%
+TOTAL                                       2337    2287    97%
 ------------------------------------------------------------------------------

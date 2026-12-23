@@ -32,7 +32,7 @@ pre {
   white-space: pre-wrap; word-break: break-word;
 }
 .empty { color: #57606a; padding: 0.75rem 1rem; border-top: 1px solid #d0d7de; margin: 0; }
-</style></head><body><h1>Unit-test console output &mdash; <code>Drv/AdcDriver</code></h1><div class="meta"><span class="pill passed">passed</span> 1 passed &middot; 1.55s &middot; <a href="../../../index.html">← back to the module list</a> &middot; <a href="console.txt">plain text</a></div><details><summary><span class="pill passed">passed</span><span class="name">fprime-samd_Drv_AdcDriver_ut_exe</span><span class="time">1.55s</span></summary><pre>[STest::Random] Generated seed 25813 from system time
+</style></head><body><h1>Unit-test console output &mdash; <code>Drv/AdcDriver</code></h1><div class="meta"><span class="pill passed">passed</span> 1 passed &middot; 1.03s &middot; <a href="../../../index.html">← back to the module list</a> &middot; <a href="console.txt">plain text</a></div><details><summary><span class="pill passed">passed</span><span class="name">fprime-samd_Drv_AdcDriver_ut_exe</span><span class="time">1.03s</span></summary><pre>[STest::Random] Generated seed 224045 from system time
 [==========] Running 30 tests from 4 test suites.
 [----------] Global test environment set-up.
 [----------] 7 tests from Configure
@@ -95,7 +95,7 @@ configure() asserts when averaging (samples &gt; 1) is paired with 8- or 10-bit 
 ***************************************
 (RQ)       SAMD21-ADC-001: The AdcDriver shall reject hardware averaging with a resolution other than 12-bit, since averaged results are always 12-bit
 ***************************************
-[       OK ] Configure.AveragingBadRes (363 ms)
+[       OK ] Configure.AveragingBadRes (278 ms)
 [ RUN      ] Configure.Twice
 
 ***************************************
@@ -105,8 +105,8 @@ configure() asserts when called a second time (singleton)
 ***************************************
 (RQ)       SAMD21-ADC-001: The AdcDriver shall reject a second configure() of the ADC peripheral
 ***************************************
-[       OK ] Configure.Twice (156 ms)
-[----------] 7 tests from Configure (521 ms total)
+[       OK ] Configure.Twice (111 ms)
+[----------] 7 tests from Configure (390 ms total)
 
 [----------] 6 tests from ConfigureChannel
 [ RUN      ] ConfigureChannel.Comprehensive
@@ -138,7 +138,7 @@ configureChannel() asserts before configure()
 ***************************************
 (RQ)       SAMD21-ADC-002: The AdcDriver shall reject binding a channel before the peripheral is configured
 ***************************************
-[       OK ] ConfigureChannel.BeforeConfigure (173 ms)
+[       OK ] ConfigureChannel.BeforeConfigure (114 ms)
 [ RUN      ] ConfigureChannel.Rebind
 
 ***************************************
@@ -148,7 +148,7 @@ configureChannel() asserts when re-binding an already bound port
 ***************************************
 (RQ)       SAMD21-ADC-002: The AdcDriver shall reject re-binding a port that is already bound
 ***************************************
-[       OK ] ConfigureChannel.Rebind (150 ms)
+[       OK ] ConfigureChannel.Rebind (127 ms)
 [ RUN      ] ConfigureChannel.Unconfigured
 
 ***************************************
@@ -158,7 +158,7 @@ configureChannel() asserts when binding a port to UNCONFIGURED
 ***************************************
 (RQ)       SAMD21-ADC-002: The AdcDriver shall reject binding a port to the UNCONFIGURED channel
 ***************************************
-[       OK ] ConfigureChannel.Unconfigured (158 ms)
+[       OK ] ConfigureChannel.Unconfigured (112 ms)
 [ RUN      ] ConfigureChannel.OutOfRange
 
 ***************************************
@@ -168,8 +168,8 @@ configureChannel() asserts on port indices ADC_CHANNEL_COUNT and -1
 ***************************************
 (RQ)       SAMD21-ADC-002: The AdcDriver shall reject binding a port index outside 0 to ADC_CHANNEL_COUNT-1
 ***************************************
-[       OK ] ConfigureChannel.OutOfRange (302 ms)
-[----------] 6 tests from ConfigureChannel (785 ms total)
+[       OK ] ConfigureChannel.OutOfRange (218 ms)
+[----------] 6 tests from ConfigureChannel (573 ms total)
 
 [----------] 10 tests from Conversion
 [ RUN      ] Conversion.NotConfigured
@@ -280,7 +280,7 @@ Multiple activeIn() calls while idle do not produce spurious results
 (RQ)       SAMD21-ADC-006: The AdcDriver shall deliver every conversion result exactly once from the main context (via activeIn)
 ***************************************
 [       OK ] Conversion.MultipleactiveInIdle (0 ms)
-[----------] 10 tests from Conversion (1 ms total)
+[----------] 10 tests from Conversion (0 ms total)
 
 [----------] 7 tests from Interrupt
 [ RUN      ] Interrupt.ResultReady
@@ -356,6 +356,6 @@ handleInterrupt() spurious interrupt with overrun flag clears flags and doesn&#x
 [----------] 7 tests from Interrupt (0 ms total)
 
 [----------] Global test environment tear-down
-[==========] 30 tests from 4 test suites ran. (1309 ms total)
+[==========] 30 tests from 4 test suites ran. (964 ms total)
 [  PASSED  ] 30 tests.
 </pre></details></body></html>
