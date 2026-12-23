@@ -68,7 +68,7 @@ Fw::Success StaticTlmPacketizer::sendPkt(FwTlmPacketizeIdType id) {
     status = this->loadPacket(pkt, id);
     if (status == Fw::FW_SERIALIZE_FORMAT_ERROR) {
         // `id` comes from "user" input so we fail gracefully
-        this->log_WARNING_LO_PacketNotFound(id);
+        this->logPacketNotFound(id);
         return Fw::Success::FAILURE;
     } else {
         // Make sure the packet fits in a ComBuffer
@@ -83,6 +83,10 @@ Fw::Success StaticTlmPacketizer::sendPkt(FwTlmPacketizeIdType id) {
 
         return Fw::Success::SUCCESS;
     }
+}
+
+void StaticTlmPacketizer::logPacketNotFound(FwTlmPacketizeIdType id) {
+    this->log_WARNING_LO_PacketNotFound(id);
 }
 
 }  // namespace Samd21

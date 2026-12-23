@@ -5,7 +5,8 @@
 // ======================================================================
 
 #include "fprime-samd/Svc/PassiveEventManager/PassiveEventManager.hpp"
-#include "Fw/Log/LogPacket.hpp"
+#include "Fw/Com/ComBuffer.hpp"
+#include "Fw/Com/ComPacket.hpp"
 #include "Fw/Types/Serializable.hpp"
 
 namespace Samd21 {
@@ -27,15 +28,23 @@ void PassiveEventManager ::LogRecv_handler(FwIndexType portNum,
                                            Fw::Time& timeTag,
                                            const Fw::LogSeverity& severity,
                                            Fw::LogBuffer& args) {
-    Fw::LogPacket logPacket;
+    // Serialize straight into the ComBuffer in the Fw::LogPacket wire layout (descriptor, id,
+    // time tag, argument bytes without a length) rather than building an Fw::LogPacket, which
+    // holds its own copy of the LogBuffer and would put a second LogBuffer on the stack.
     Fw::ComBuffer buf;
-    logPacket.setId(id);
-    logPacket.setTimeTag(timeTag);
-    logPacket.setLogBuffer(args);
 
     // A maximum-size LogBuffer plus the packet header can exceed the com buffer capacity.
     // Drop the packet rather than asserting; a FATAL is still announced below.
-    const Fw::SerializeStatus stat = logPacket.serializeTo(buf);
+    Fw::SerializeStatus stat = buf.serializeFrom(static_cast<FwPacketDescriptorType>(Fw::ComPacketType::FW_PACKET_LOG));
+    if (Fw::FW_SERIALIZE_OK == stat) {
+        stat = buf.serializeFrom(id);
+    }
+    if (Fw::FW_SERIALIZE_OK == stat) {
+        stat = buf.serializeFrom(timeTag);
+    }
+    if (Fw::FW_SERIALIZE_OK == stat) {
+        stat = buf.serializeFrom(args.getBuffAddr(), args.getSize(), Fw::Serialization::OMIT_LENGTH);
+    }
     if ((Fw::FW_SERIALIZE_OK == stat) && this->isConnected_PktSend_OutputPort(0)) {
         this->PktSend_out(0, buf, 0);
     }
