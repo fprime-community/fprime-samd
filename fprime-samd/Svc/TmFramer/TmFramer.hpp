@@ -24,6 +24,16 @@ class TmFramer final : public TmFramerComponentBase {
 
   public:
     // ----------------------------------------------------------------------
+    // Constants
+    // ----------------------------------------------------------------------
+
+    //! Number of downlinks (Samd21.TmFramerConfig.NUM_LINKS)
+    static constexpr FwIndexType NUM_LINKS = NUM_DRVSENDOUT_OUTPUT_PORTS;
+
+    //! Frame buffers, shared by all links
+    static constexpr FwIndexType NUM_BUFFERS = 2;
+
+    // ----------------------------------------------------------------------
     // Component construction and destruction
     // ----------------------------------------------------------------------
 
@@ -36,110 +46,142 @@ class TmFramer final : public TmFramerComponentBase {
 
   private:
     // ----------------------------------------------------------------------
-    // Handler implementations for typed input ports
+    // Types
     // ----------------------------------------------------------------------
 
-    //! Handler implementation for comPacketQueueIn
-    //!
-    //! Input port that handles downlink packets. Wraps each ComBuffer in a CCSDS Space
-    //! Packet and accumulates it into the active TM Transfer Frame buffer.
-    void comPacketQueueIn_handler(FwIndexType portNum,  //!< The port number
-                                  Fw::ComBuffer& data,  //!< Buffer containing packet data
-                                  U32 context           //!< Call context value; meaning chosen by user
-                                  ) override;
-
-    //! Handler implementation for bufferPacketIn
-    //!
-    //! Input port that handles downlink packets held in an Fw::Buffer, for packets larger than
-    //! an Fw::ComBuffer. Copies the bytes into the active frame; the caller keeps ownership.
-    //! Returns BUSY, without copying, when both frame buffers are in flight.
-    PacketQueueStatus bufferPacketIn_handler(FwIndexType portNum,  //!< The port number
-                                             Fw::Buffer& data      //!< Packet bytes, leading FwPacketDescriptorType
-                                             ) override;
-
-    //! Handler implementation for drvConnected
-    //!
-    //! Signal from the driver that it is ready
-    void drvConnected_handler(FwIndexType portNum  //!< The port number
-                              ) override;
-
-    //! Handler implementation for drvReturnIn
-    //!
-    //! Receive buffer back from driver
-    void drvReturnIn_handler(FwIndexType portNum,  //!< The port number
-                             Fw::Buffer& fwBuffer,
-                             const Drv::ByteStreamStatus& status) override;
-
-    //! Handler implementation for schedIn
-    //!
-    //! Input port that flushes the active Tx buffer to the driver
-    void schedIn_handler(FwIndexType portNum,  //!< The port number
-                         U32 context           //!< The call order
-                         ) override;
-
-    //! Flush the active buffer (closing out the TM frame: idle-pad, CRC, send) to the driver
-    void flushActiveBuffer();
-
-    //! Add one packet to the active frame, flushing first if it doesn't fit. Shared by
-    //! comPacketQueueIn and bufferPacketIn, which hold a Samd21::CriticalSection around it and
-    //! have checked `size` is at least a FwPacketDescriptorType. Returns BUSY, without copying,
-    //! when no frame buffer is free (both in flight, or the active one full before
-    //! drvConnected); the caller decides whether that is a drop.
-    PacketQueueStatus queuePacket(const U8* data, FwSizeType size);
-
-    //! Append one CCSDS Space Packet (header + packet bytes) to the active buffer.
-    //! Returns the number of bytes written.
-    FwSizeType appendSpacePacket(U8* dest, FwSizeType destCapacity, const U8* data, FwSizeType size);
-
-    //! Peek the leading FwPacketDescriptorType already embedded in a packet (written by
-    //! Fw::ComPacket::serializeBase() -- see Fw::TlmPacket/Fw::LogPacket) and map it to the
-    //! CCSDS APID this framer should assign. The bytes are only read, never modified.
-    ComCfg::Apid apidForPacket(const U8* data, FwSizeType size) const;
-
-    //! Look up (and advance) the sequence count for a given APID, claiming a fresh slot in
-    //! m_apidSequenceCounts on first sight of that APID. Capacity is
-    //! Samd21::FramerConfig::MAX_TRACKED_APIDS; asserts if a new, distinct APID would exceed
-    //! it (see that constant's comment for what to do when adding a downlink packet source).
-    U16 nextApidSequenceCount(ComCfg::Apid apid);
-
-    //! Pad the remainder of a not-yet-full TM frame data field with a CCSDS idle Space Packet,
-    //! then compute and write the TMTrailer FECF (CRC-16/CCITT-FALSE). `dataFieldUsed` is the
-    //! number of data-field bytes already written (after the TMHeader).
-    void closeFrame(U8* frameData, FwSizeType dataFieldUsed);
-
-    //! Double-buffer state
+    //! Frame buffer state. A buffer's state alone says what it is doing: there is no separate
+    //! "active buffer" index, because a held frame breaks strict alternation between buffers.
     enum BufferState : U8 {
-        IDLE,         //!< Buffer is idle and available for accumulation
-        ACTIVE,       //!< Buffer is being filled with Space Packets
-        TRANSMITTING  //!< Buffer has been sent to driver
+        IDLE,          //!< Free for a new frame
+        ACTIVE,        //!< The open frame, being filled with Space Packets (at most one at a time)
+        HELD,          //!< Closed, waiting for its link to be allowed to send
+        TRANSMITTING,  //!< Sent to the driver, not yet returned
     };
 
     struct TxBuffer {
         U8 data[ComCfg::TmFrameFixedSize];  //!< Buffer storage (one full TM Transfer Frame)
         FwSizeType dataFieldSize;           //!< Bytes written into the data field so far (after TMHeader)
         BufferState state;                  //!< Current state of buffer
+        U8 link;                            //!< Link the frame is for (valid unless IDLE)
     };
 
-    //! One slot in the per-APID sequence count table. `apid` is INVALID_UNINITIALIZED until
+    //! One slot in a link's per-APID sequence count table. `apid` is INVALID_UNINITIALIZED until
     //! nextApidSequenceCount() claims this slot for a newly-seen APID.
     struct ApidSequenceSlot {
         ComCfg::Apid apid;
         U16 count;  //!< Sequence count (mod-16384)
     };
 
-    bool m_driverConnected;
-    TxBuffer m_buffers[2];          //!< Double buffer
-    FwIndexType m_activeBufferIdx;  //!< Index of currently active buffer
-    U32 m_droppedPackets;           //!< Telemetry tracking number of dropped packets
-    U8 m_apidOverflowCount;         //!< Telemetry tracking number of untracked-APID occurrences
+    //! State kept separately for each link, so each ground station sees gap-free counts
+    struct LinkState {
+        //! Per-APID sequence count table, capacity Samd21::FramerConfig::MAX_TRACKED_APIDS.
+        //! Slots are claimed lazily as distinct APIDs are first seen.
+        ApidSequenceSlot apidSequenceCounts[Samd21::FramerConfig::MAX_TRACKED_APIDS];
+        FwIndexType numApidsTracked;  //!< Slots claimed so far in apidSequenceCounts
+        U8 masterFrameCount;          //!< Master Channel Frame Count (mod-256)
+        U8 virtualFrameCount;         //!< Virtual Channel Frame Count (mod-256)
+        bool driverConnected;         //!< drvConnected received
+    };
 
-    //! Per-APID sequence count table, capacity Samd21::FramerConfig::MAX_TRACKED_APIDS. Slots
-    //! are claimed lazily as distinct APIDs are first seen by nextApidSequenceCount().
-    ApidSequenceSlot m_apidSequenceCounts[Samd21::FramerConfig::MAX_TRACKED_APIDS];
-    FwIndexType m_numApidsTracked;  //!< Number of slots claimed so far in m_apidSequenceCounts
+    // ----------------------------------------------------------------------
+    // Handler implementations for typed input ports
+    // ----------------------------------------------------------------------
 
-    U8 m_masterFrameCount;   //!< Master Channel Frame Count (mod-256)
-    U8 m_virtualFrameCount;  //!< Virtual Channel Frame Count (mod-256)
+    //! Handler implementation for comPacketQueueIn
+    //!
+    //! Downlink packets for link portNum. Wraps each ComBuffer in a CCSDS Space Packet and
+    //! accumulates it into that link's open TM Transfer Frame.
+    void comPacketQueueIn_handler(FwIndexType portNum,  //!< The port number (destination link)
+                                  Fw::ComBuffer& data,  //!< Buffer containing packet data
+                                  U32 context           //!< Call context value; meaning chosen by user
+                                  ) override;
+
+    //! Handler implementation for bufferPacketIn
+    //!
+    //! Downlink packets held in an Fw::Buffer, for packets larger than an Fw::ComBuffer, for
+    //! link portNum. Copies the bytes into the open frame; the caller keeps ownership. Returns
+    //! BUSY, without copying, when no frame buffer is free for it.
+    PacketQueueStatus bufferPacketIn_handler(FwIndexType portNum,  //!< The port number (destination link)
+                                             Fw::Buffer& data      //!< Packet bytes, leading FwPacketDescriptorType
+                                             ) override;
+
+    //! Handler implementation for drvConnected
+    //!
+    //! Signal from link portNum's driver that it is ready
+    void drvConnected_handler(FwIndexType portNum  //!< The port number (link)
+                              ) override;
+
+    //! Handler implementation for drvReturnIn
+    //!
+    //! Receive a frame buffer back from link portNum's driver
+    void drvReturnIn_handler(FwIndexType portNum,  //!< The port number (link)
+                             Fw::Buffer& fwBuffer,
+                             const Drv::ByteStreamStatus& status) override;
+
+    //! Handler implementation for schedIn
+    //!
+    //! Sends held frames whose link may now send, then the open frame if its link may send
+    void schedIn_handler(FwIndexType portNum,  //!< The port number
+                         U32 context           //!< The call order
+                         ) override;
+
+    // ----------------------------------------------------------------------
+    // Helpers. All run inside a Samd21::CriticalSection held by the caller.
+    // ----------------------------------------------------------------------
+
+    //! Add one packet for `link`, closing the open frame first if it belongs to another link
+    //! or the packet does not fit. The caller has checked `size` is at least a
+    //! FwPacketDescriptorType. Returns BUSY, without copying, when no frame buffer is free for
+    //! it: all in flight or held, or `link` may not send and already uses a buffer. The caller
+    //! decides whether that is a drop.
+    PacketQueueStatus queuePacket(FwIndexType link, const U8* data, FwSizeType size);
+
+    //! True when `link`'s driver has connected and its linkPermit (if connected) allows it
+    bool maySend(FwIndexType link);
+
+    //! Close the open frame in buffer `idx` (idle fill, frame counts, CRC). It is sent at once
+    //! if its link may send, and held otherwise.
+    void closeBuffer(FwIndexType idx);
+
+    //! Send the held frame in buffer `idx` to its link's driver
+    void sendBuffer(FwIndexType idx);
+
+    //! Send every held frame whose link may now send. Runs before any newer frame of that link
+    //! can go out, so each link's frames leave in the order they were closed.
+    void releaseHeld();
+
+    //! Index of a buffer in `state` and, if `link` >= 0, for that link; -1 if there is none
+    FwIndexType findBuffer(BufferState state, FwIndexType link = -1) const;
+
+    //! Append one CCSDS Space Packet (header + packet bytes) for `link` at `dest`.
+    //! Returns the number of bytes written.
+    FwSizeType appendSpacePacket(FwIndexType link, U8* dest, FwSizeType destCapacity, const U8* data, FwSizeType size);
+
+    //! Peek the leading FwPacketDescriptorType already embedded in a packet (written by
+    //! Fw::ComPacket::serializeBase() -- see Fw::TlmPacket/Fw::LogPacket) and map it to the
+    //! CCSDS APID this framer should assign. The bytes are only read, never modified.
+    ComCfg::Apid apidForPacket(const U8* data, FwSizeType size) const;
+
+    //! Look up (and advance) `link`'s sequence count for an APID, claiming a fresh slot in that
+    //! link's table on first sight of the APID. An APID beyond
+    //! Samd21::FramerConfig::MAX_TRACKED_APIDS is counted in ApidOverflowCount and sent with
+    //! sequence count 0.
+    U16 nextApidSequenceCount(FwIndexType link, ComCfg::Apid apid);
+
+    //! Pad the remainder of a not-yet-full TM frame data field with a CCSDS idle Space Packet,
+    //! write `link`'s frame counts, then compute and write the TMTrailer FECF
+    //! (CRC-16/CCITT-FALSE). `dataFieldUsed` is the number of data-field bytes already written
+    //! (after the TMHeader).
+    void closeFrame(FwIndexType link, U8* frameData, FwSizeType dataFieldUsed);
+
+    // ----------------------------------------------------------------------
+    // Member variables
+    // ----------------------------------------------------------------------
+
+    TxBuffer m_buffers[NUM_BUFFERS];  //!< Frame buffers, shared by all links
+    LinkState m_links[NUM_LINKS];     //!< Per-link counters and connection state
+    U32 m_droppedPackets;             //!< Telemetry: dropped comPacketQueueIn packets, all links
+    U8 m_apidOverflowCount;           //!< Telemetry: untracked-APID occurrences, all links
 };
 
 }  // namespace Samd21

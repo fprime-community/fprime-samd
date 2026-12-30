@@ -104,7 +104,42 @@ class TmFramerTester final : public TmFramerGTestBase {
     //! goes out on the first schedIn after drvConnected
     void testFullFrameBeforeConnected();
 
+    //! Test that packets go out on the drvSendOut index of the port they arrived on, and each
+    //! frame carries one link's packets only
+    void testPerLinkRouting();
+
+    //! Test that a packet for another link closes the open frame first
+    void testLinkChangeClosesFrame();
+
+    //! Test that each link keeps its own frame counts and APID sequence counts
+    void testPerLinkCounts();
+
+    //! Test that a frame for an unpermitted link is held (not sent), keeps filling, and goes
+    //! out on the first schedIn after its link is permitted
+    void testHoldUntilPermitted();
+
+    //! Test that an unpermitted link holding a frame gets BUSY (bufferPacketIn) or a drop
+    //! (comPacketQueueIn) for a second frame, while another link still sends
+    void testHeldLinkCannotBlockOthers();
+
+    //! Test that frames of one link leave in the order they were closed when a held frame is
+    //! released together with a newer open one
+    void testHeldFramesKeepOrder();
+
+    //! Test that a link whose driver never connected holds its frames, while another link sends
+    void testUnconnectedLinkHolds();
+
   private:
+    // ----------------------------------------------------------------------
+    // Handlers for typed from ports
+    // ----------------------------------------------------------------------
+
+    //! linkPermit: answers m_permit[portNum]
+    bool from_linkPermit_handler(FwIndexType portNum) override;
+
+    //! drvSendOut: records the frame and the port it was sent on
+    void from_drvSendOut_handler(FwIndexType portNum, Fw::Buffer& fwBuffer) override;
+
     // ----------------------------------------------------------------------
     // Helper functions
     // ----------------------------------------------------------------------
@@ -125,8 +160,20 @@ class TmFramerTester final : public TmFramerGTestBase {
     //! Bytes in one TM frame's data field
     static FwSizeType dataFieldCapacity();
 
-    //! Send a packet through comPacketQueueIn
-    void sendPacket(ComCfg::Apid apid, FwSizeType size, U8 fillValue = 0xAA);
+    //! Send a packet through comPacketQueueIn[link]
+    void sendPacket(ComCfg::Apid apid, FwSizeType size, U8 fillValue = 0xAA, FwIndexType link = 0);
+
+    //! Offer a packet on bufferPacketIn[link]
+    PacketQueueStatus offerBuffer(ComCfg::Apid apid, FwSizeType size, U8 fillValue, FwIndexType link);
+
+    //! Number of frames sent on drvSendOut[link]
+    FwSizeType sentOn(FwIndexType link) const;
+
+    //! The n-th frame sent on drvSendOut[link] (0 = first)
+    const U8* frameOn(FwIndexType link, FwSizeType n) const;
+
+    //! Return the buffer at the given drvSendOut history index on the port it was sent on
+    void returnSent(FwSizeType historyIndex);
 
     //! Fill the active buffer's data field to within one Space Packet header's worth of
     //! ComCfg::TmFrameFixedSize's data field capacity, using max-size packets. Used to set up
@@ -153,6 +200,12 @@ class TmFramerTester final : public TmFramerGTestBase {
 
     //! The component under test
     TmFramer component;
+
+    //! Per-link answer for linkPermit (all true at start)
+    bool m_permit[TmFramer::NUM_LINKS];
+
+    //! drvSendOut port of each sent frame, parallel to fromPortHistory_drvSendOut
+    FwIndexType m_sentPort[MAX_HISTORY_SIZE];
 };
 
 }  // namespace Samd21

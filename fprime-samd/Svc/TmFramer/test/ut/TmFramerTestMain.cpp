@@ -7,6 +7,14 @@
 #include "STest/testing.hpp"
 #include "TmFramerTester.hpp"
 
+// The Links tests use links 0 and 1. They are skipped, before the tester touches any
+// per-link array, when the configuration has fewer links (the library default is 1).
+#define REQUIRE_TWO_LINKS()                                                                                      \
+    if (Samd21::TmFramer::NUM_LINKS < 2) {                                                                       \
+        GTEST_SKIP() << "needs Samd21.TmFramerConfig.NUM_LINKS >= 2 (configured " << Samd21::TmFramer::NUM_LINKS \
+                     << ")";                                                                                     \
+    }
+
 TEST(Nominal, NominalFraming) {
     Samd21::TmFramerTester tester;
     tester.testNominalFraming();
@@ -100,6 +108,48 @@ TEST(OffNominal, BufferPacketTooShort) {
 TEST(OffNominal, FullFrameBeforeConnected) {
     Samd21::TmFramerTester tester(false);
     tester.testFullFrameBeforeConnected();
+}
+
+TEST(Links, PerLinkRouting) {
+    REQUIRE_TWO_LINKS();
+    Samd21::TmFramerTester tester;
+    tester.testPerLinkRouting();
+}
+
+TEST(Links, LinkChangeClosesFrame) {
+    REQUIRE_TWO_LINKS();
+    Samd21::TmFramerTester tester;
+    tester.testLinkChangeClosesFrame();
+}
+
+TEST(Links, PerLinkCounts) {
+    REQUIRE_TWO_LINKS();
+    Samd21::TmFramerTester tester;
+    tester.testPerLinkCounts();
+}
+
+TEST(Links, HoldUntilPermitted) {
+    REQUIRE_TWO_LINKS();
+    Samd21::TmFramerTester tester;
+    tester.testHoldUntilPermitted();
+}
+
+TEST(Links, HeldLinkCannotBlockOthers) {
+    REQUIRE_TWO_LINKS();
+    Samd21::TmFramerTester tester;
+    tester.testHeldLinkCannotBlockOthers();
+}
+
+TEST(Links, HeldFramesKeepOrder) {
+    REQUIRE_TWO_LINKS();
+    Samd21::TmFramerTester tester;
+    tester.testHeldFramesKeepOrder();
+}
+
+TEST(Links, UnconnectedLinkHolds) {
+    REQUIRE_TWO_LINKS();
+    Samd21::TmFramerTester tester(false);
+    tester.testUnconnectedLinkHolds();
 }
 
 int main(int argc, char** argv) {

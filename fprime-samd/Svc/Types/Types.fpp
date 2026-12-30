@@ -22,6 +22,11 @@ module Samd21 {
         ref data: Fw.Buffer @< Packet bytes
     ) -> PacketQueueStatus
 
+    @ Ask whether a downlink may send now: true to send, false to hold. Callers may hold a
+    @ critical section (interrupts masked) and may be on an ISR path, so the handler must only
+    @ read state already in memory (a flag or a count) and must not call other ports.
+    port LinkPermit() -> bool
+
     @ Transfer a run of parameter store bytes to or from persistent storage.
     @ Completion is reported asynchronously with a Drv.ByteStreamData carrying the same buffer.
     port PrmTransfer(
