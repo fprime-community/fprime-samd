@@ -140,6 +140,13 @@ void RtcHal::enableRtc() {
     // Enable the RTC
     RTC->MODE0.CTRL.bit.ENABLE = 1;
     waitForRtcMode0();
+
+    // Start continuous read synchronization of COUNT. RCONT alone does not start it:
+    // RREQ must be set once RCONT is set (DS50003677 §15.3.1.5). Only this first
+    // synchronization sets SYNCBUSY, so later COUNT reads do not wait. Done after the
+    // ENABLE sync completes, since another synchronization stops the read request.
+    RTC->MODE0.READREQ.reg = RTC_READREQ_RREQ | RTC_READREQ_RCONT;
+    waitForRtcMode0();
 }
 
 U32 RtcHal::readRtcCounter() {
