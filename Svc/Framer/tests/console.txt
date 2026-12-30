@@ -3,7 +3,7 @@
 ==============================================================================
 PASSED  fprime-samd_Svc_Framer_ut_exe  (0.02s)
 ==============================================================================
-[STest::Random] Generated seed 320942 from system time
+[STest::Random] Generated seed 68728 from system time
 [==========] Running 12 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 8 tests from Nominal
@@ -63,7 +63,7 @@ PASSED  fprime-samd_Svc_Framer_ut_exe  (0.02s)
 (RQ)       SAMD21-FRAMER-004: Framer shall send the accumulated packets on drvSendOut when schedIn is invoked
 ***************************************
 [       OK ] Nominal.EmptySchedIn (0 ms)
-[----------] 8 tests from Nominal (1 ms total)
+[----------] 8 tests from Nominal (2 ms total)
 
 [----------] 4 tests from OffNominal
 [ RUN      ] OffNominal.Backpressure
@@ -105,6 +105,6 @@ PASSED  fprime-samd_Svc_Framer_ut_exe  (0.02s)
 [----------] 4 tests from OffNominal (0 ms total)
 
 [----------] Global test environment tear-down
-[==========] 12 tests from 2 test suites ran. (2 ms total)
+[==========] 12 tests from 2 test suites ran. (3 ms total)
 [  PASSED  ] 12 tests.
 
