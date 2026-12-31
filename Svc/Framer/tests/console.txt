@@ -3,7 +3,7 @@
 ==============================================================================
 PASSED  fprime-samd_Svc_Framer_ut_exe  (0.02s)
 ==============================================================================
-[STest::Random] Generated seed 68728 from system time
+[STest::Random] Generated seed 232396 from system time
 [==========] Running 12 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 8 tests from Nominal
@@ -12,7 +12,7 @@ PASSED  fprime-samd_Svc_Framer_ut_exe  (0.02s)
 ***************************************
 (RQ)       SAMD21-FRAMER-003: Framer shall accumulate the packets received between schedIn calls and send them together in one drvSendOut buffer
 ***************************************
-[       OK ] Nominal.SinglePacket (0 ms)
+[       OK ] Nominal.SinglePacket (1 ms)
 [ RUN      ] Nominal.MultiPacketAccumulation
 
 ***************************************

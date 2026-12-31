@@ -32,8 +32,8 @@ pre {
   white-space: pre-wrap; word-break: break-word;
 }
 .empty { color: #57606a; padding: 0.75rem 1rem; border-top: 1px solid #d0d7de; margin: 0; }
-</style></head><body><h1>Unit-test console output &mdash; <code>Svc/TmFramer</code></h1><div class="meta"><span class="pill passed">passed</span> 1 passed &middot; 1.72s &middot; <a href="../../../index.html">← back to the module list</a> &middot; <a href="console.txt">plain text</a></div><details><summary><span class="pill passed">passed</span><span class="name">fprime-samd_Svc_TmFramer_ut_exe</span><span class="time">1.72s</span></summary><pre>[STest::Random] Generated seed 91752 from system time
-[==========] Running 19 tests from 2 test suites.
+</style></head><body><h1>Unit-test console output &mdash; <code>Svc/TmFramer</code></h1><div class="meta"><span class="pill passed">passed</span> 1 passed &middot; 1.23s &middot; <a href="../../../index.html">← back to the module list</a> &middot; <a href="console.txt">plain text</a></div><details><summary><span class="pill passed">passed</span><span class="name">fprime-samd_Svc_TmFramer_ut_exe</span><span class="time">1.23s</span></summary><pre>[STest::Random] Generated seed 258515 from system time
+[==========] Running 26 tests from 3 test suites.
 [----------] Global test environment set-up.
 [----------] 10 tests from Nominal
 [ RUN      ] Nominal.NominalFraming
@@ -51,35 +51,74 @@ pre {
 [ RUN      ] Nominal.PerApidSequenceCounts
 [       OK ] Nominal.PerApidSequenceCounts (0 ms)
 [ RUN      ] Nominal.FrameCountWrapAround
-[       OK ] Nominal.FrameCountWrapAround (19 ms)
+[       OK ] Nominal.FrameCountWrapAround (14 ms)
 [ RUN      ] Nominal.BufferPacketMatchesComPacket
 [       OK ] Nominal.BufferPacketMatchesComPacket (0 ms)
 [ RUN      ] Nominal.BufferPacketFillsFrame
 [       OK ] Nominal.BufferPacketFillsFrame (0 ms)
-[----------] 10 tests from Nominal (24 ms total)
+[----------] 10 tests from Nominal (18 ms total)
 
 [----------] 9 tests from OffNominal
 [ RUN      ] OffNominal.Backpressure
 [       OK ] OffNominal.Backpressure (0 ms)
 [ RUN      ] OffNominal.UnexpectedBufferReturn
-[       OK ] OffNominal.UnexpectedBufferReturn (152 ms)
+[       OK ] OffNominal.UnexpectedBufferReturn (127 ms)
 [ RUN      ] OffNominal.ApidTrackingOverflow
 [       OK ] OffNominal.ApidTrackingOverflow (0 ms)
 [ RUN      ] OffNominal.BufferPacketTooLarge
-[       OK ] OffNominal.BufferPacketTooLarge (153 ms)
+[       OK ] OffNominal.BufferPacketTooLarge (129 ms)
 [ RUN      ] OffNominal.BufferPacketDeadZone
-[       OK ] OffNominal.BufferPacketDeadZone (1191 ms)
+[       OK ] OffNominal.BufferPacketDeadZone (803 ms)
 [ RUN      ] OffNominal.BufferPacketBackpressure
 [       OK ] OffNominal.BufferPacketBackpressure (0 ms)
 [ RUN      ] OffNominal.ComPacketTooShort
 [       OK ] OffNominal.ComPacketTooShort (0 ms)
 [ RUN      ] OffNominal.BufferPacketTooShort
-[       OK ] OffNominal.BufferPacketTooShort (163 ms)
+[       OK ] OffNominal.BufferPacketTooShort (130 ms)
 [ RUN      ] OffNominal.FullFrameBeforeConnected
 [       OK ] OffNominal.FullFrameBeforeConnected (0 ms)
-[----------] 9 tests from OffNominal (1663 ms total)
+[----------] 9 tests from OffNominal (1193 ms total)
+
+[----------] 7 tests from Links
+[ RUN      ] Links.PerLinkRouting
+/home/runner/work/fprime-samd/fprime-samd/lib/fprime-samd/fprime-samd/Svc/TmFramer/test/ut/TmFramerTestMain.cpp:114: Skipped
+needs Samd21.TmFramerConfig.NUM_LINKS &gt;= 2 (configured 1)
+[  SKIPPED ] Links.PerLinkRouting (0 ms)
+[ RUN      ] Links.LinkChangeClosesFrame
+/home/runner/work/fprime-samd/fprime-samd/lib/fprime-samd/fprime-samd/Svc/TmFramer/test/ut/TmFramerTestMain.cpp:120: Skipped
+needs Samd21.TmFramerConfig.NUM_LINKS &gt;= 2 (configured 1)
+[  SKIPPED ] Links.LinkChangeClosesFrame (0 ms)
+[ RUN      ] Links.PerLinkCounts
+/home/runner/work/fprime-samd/fprime-samd/lib/fprime-samd/fprime-samd/Svc/TmFramer/test/ut/TmFramerTestMain.cpp:126: Skipped
+needs Samd21.TmFramerConfig.NUM_LINKS &gt;= 2 (configured 1)
+[  SKIPPED ] Links.PerLinkCounts (0 ms)
+[ RUN      ] Links.HoldUntilPermitted
+/home/runner/work/fprime-samd/fprime-samd/lib/fprime-samd/fprime-samd/Svc/TmFramer/test/ut/TmFramerTestMain.cpp:132: Skipped
+needs Samd21.TmFramerConfig.NUM_LINKS &gt;= 2 (configured 1)
+[  SKIPPED ] Links.HoldUntilPermitted (0 ms)
+[ RUN      ] Links.HeldLinkCannotBlockOthers
+/home/runner/work/fprime-samd/fprime-samd/lib/fprime-samd/fprime-samd/Svc/TmFramer/test/ut/TmFramerTestMain.cpp:138: Skipped
+needs Samd21.TmFramerConfig.NUM_LINKS &gt;= 2 (configured 1)
+[  SKIPPED ] Links.HeldLinkCannotBlockOthers (0 ms)
+[ RUN      ] Links.HeldFramesKeepOrder
+/home/runner/work/fprime-samd/fprime-samd/lib/fprime-samd/fprime-samd/Svc/TmFramer/test/ut/TmFramerTestMain.cpp:144: Skipped
+needs Samd21.TmFramerConfig.NUM_LINKS &gt;= 2 (configured 1)
+[  SKIPPED ] Links.HeldFramesKeepOrder (0 ms)
+[ RUN      ] Links.UnconnectedLinkHolds
+/home/runner/work/fprime-samd/fprime-samd/lib/fprime-samd/fprime-samd/Svc/TmFramer/test/ut/TmFramerTestMain.cpp:150: Skipped
+needs Samd21.TmFramerConfig.NUM_LINKS &gt;= 2 (configured 1)
+[  SKIPPED ] Links.UnconnectedLinkHolds (0 ms)
+[----------] 7 tests from Links (1 ms total)
 
 [----------] Global test environment tear-down
-[==========] 19 tests from 2 test suites ran. (1687 ms total)
+[==========] 26 tests from 3 test suites ran. (1213 ms total)
 [  PASSED  ] 19 tests.
+[  SKIPPED ] 7 tests, listed below:
+[  SKIPPED ] Links.PerLinkRouting
+[  SKIPPED ] Links.LinkChangeClosesFrame
+[  SKIPPED ] Links.PerLinkCounts
+[  SKIPPED ] Links.HoldUntilPermitted
+[  SKIPPED ] Links.HeldLinkCannotBlockOthers
+[  SKIPPED ] Links.HeldFramesKeepOrder
+[  SKIPPED ] Links.UnconnectedLinkHolds
 </pre></details></body></html>

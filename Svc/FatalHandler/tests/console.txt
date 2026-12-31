@@ -1,9 +1,9 @@
 # unit-test console output: Svc/FatalHandler
 
 ==============================================================================
-PASSED  fprime-samd_Svc_FatalHandler_ut_exe  (0.34s)
+PASSED  fprime-samd_Svc_FatalHandler_ut_exe  (0.30s)
 ==============================================================================
-[STest::Random] Generated seed 618333 from system time
+[STest::Random] Generated seed 849727 from system time
 [==========] Running 12 tests from 3 test suites.
 [----------] Global test environment set-up.
 [----------] 7 tests from Nominal
@@ -81,16 +81,16 @@ FatalHandlerHal::reset
 ***************************************
 FW_ASSERT reaches FatalHandler through the link-time hook, which resets before the framework aborts
 ***************************************
-[       OK ] Death.testFwAssertRoutedToHandler (162 ms)
+[       OK ] Death.testFwAssertRoutedToHandler (144 ms)
 [ RUN      ] Death.testFatalReceiveAsserts
 
 ***************************************
 (RQ)       SAMD21-FATAL-009: FatalHandler shall assert when it receives a FATAL event
 ***************************************
-[       OK ] Death.testFatalReceiveAsserts (155 ms)
-[----------] 2 tests from Death (318 ms total)
+[       OK ] Death.testFatalReceiveAsserts (128 ms)
+[----------] 2 tests from Death (273 ms total)
 
 [----------] Global test environment tear-down
-[==========] 12 tests from 3 test suites ran. (321 ms total)
+[==========] 12 tests from 3 test suites ran. (276 ms total)
 [  PASSED  ] 12 tests.
 

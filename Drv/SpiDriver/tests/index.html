@@ -32,7 +32,7 @@ pre {
   white-space: pre-wrap; word-break: break-word;
 }
 .empty { color: #57606a; padding: 0.75rem 1rem; border-top: 1px solid #d0d7de; margin: 0; }
-</style></head><body><h1>Unit-test console output &mdash; <code>Drv/SpiDriver</code></h1><div class="meta"><span class="pill passed">passed</span> 1 passed &middot; 1.87s &middot; <a href="../../../index.html">← back to the module list</a> &middot; <a href="console.txt">plain text</a></div><details><summary><span class="pill passed">passed</span><span class="name">fprime-samd_Drv_SpiDriver_ut_exe</span><span class="time">1.87s</span></summary><pre>[STest::Random] Generated seed 704647 from system time
+</style></head><body><h1>Unit-test console output &mdash; <code>Drv/SpiDriver</code></h1><div class="meta"><span class="pill passed">passed</span> 1 passed &middot; 1.63s &middot; <a href="../../../index.html">← back to the module list</a> &middot; <a href="console.txt">plain text</a></div><details><summary><span class="pill passed">passed</span><span class="name">fprime-samd_Drv_SpiDriver_ut_exe</span><span class="time">1.63s</span></summary><pre>[STest::Random] Generated seed 180452 from system time
 [==========] Running 23 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 10 tests from Nominal
@@ -45,9 +45,9 @@ pre {
 [ RUN      ] Nominal.HardwareChipSelectTransaction
 [       OK ] Nominal.HardwareChipSelectTransaction (0 ms)
 [ RUN      ] Nominal.CalculateBaud
-[       OK ] Nominal.CalculateBaud (655 ms)
+[       OK ] Nominal.CalculateBaud (556 ms)
 [ RUN      ] Nominal.RandomTransactions
-[       OK ] Nominal.RandomTransactions (18 ms)
+[       OK ] Nominal.RandomTransactions (14 ms)
 [ RUN      ] Nominal.SetBaudRate
 [       OK ] Nominal.SetBaudRate (0 ms)
 [ RUN      ] Nominal.SetBaudRatePort
@@ -56,25 +56,25 @@ pre {
 [       OK ] Nominal.SchedIdle (0 ms)
 [ RUN      ] Nominal.SchedRePoll
 [       OK ] Nominal.SchedRePoll (0 ms)
-[----------] 10 tests from Nominal (678 ms total)
+[----------] 10 tests from Nominal (574 ms total)
 
 [----------] 13 tests from OffNominal
 [ RUN      ] OffNominal.Busy
-[       OK ] OffNominal.Busy (183 ms)
+[       OK ] OffNominal.Busy (218 ms)
 [ RUN      ] OffNominal.SameSlotReRequest
-[       OK ] OffNominal.SameSlotReRequest (160 ms)
+[       OK ] OffNominal.SameSlotReRequest (141 ms)
 [ RUN      ] OffNominal.ChipSelectFailure
-[       OK ] OffNominal.ChipSelectFailure (170 ms)
+[       OK ] OffNominal.ChipSelectFailure (130 ms)
 [ RUN      ] OffNominal.DmaBusError
 [       OK ] OffNominal.DmaBusError (0 ms)
 [ RUN      ] OffNominal.ConfigureTwice
-[       OK ] OffNominal.ConfigureTwice (161 ms)
+[       OK ] OffNominal.ConfigureTwice (132 ms)
 [ RUN      ] OffNominal.RequestBeforeConfigure
 [       OK ] OffNominal.RequestBeforeConfigure (0 ms)
 [ RUN      ] OffNominal.SizeMismatch
-[       OK ] OffNominal.SizeMismatch (160 ms)
+[       OK ] OffNominal.SizeMismatch (139 ms)
 [ RUN      ] OffNominal.TransferSizeBounds
-[       OK ] OffNominal.TransferSizeBounds (322 ms)
+[       OK ] OffNominal.TransferSizeBounds (266 ms)
 [ RUN      ] OffNominal.ReceiveOverrun
 [       OK ] OffNominal.ReceiveOverrun (1 ms)
 [ RUN      ] OffNominal.ReceiveOverrunAfterTxComplete
@@ -85,9 +85,9 @@ pre {
 [       OK ] OffNominal.ReceiveOverrunIdle (0 ms)
 [ RUN      ] OffNominal.UnexpectedDmaReply
 [       OK ] OffNominal.UnexpectedDmaReply (0 ms)
-[----------] 13 tests from OffNominal (1163 ms total)
+[----------] 13 tests from OffNominal (1032 ms total)
 
 [----------] Global test environment tear-down
-[==========] 23 tests from 2 test suites ran. (1842 ms total)
+[==========] 23 tests from 2 test suites ran. (1607 ms total)
 [  PASSED  ] 23 tests.
 </pre></details></body></html>
