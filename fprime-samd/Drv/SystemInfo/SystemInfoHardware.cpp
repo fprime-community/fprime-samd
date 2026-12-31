@@ -45,6 +45,16 @@ ResetReason SystemInfoHal::getResetReason() {
     return ResetReason::UNKNOWN;
 }
 
+SerialNumber SystemInfoHal::getSerialNumber() {
+    // Serial number word addresses, datasheet 11.3.3. Word 0 is not contiguous with 1-3.
+    static constexpr U32 SERIAL_WORD_ADDRESSES[SERIAL_NUMBER_WORDS] = {0x0080A00C, 0x0080A040, 0x0080A044, 0x0080A048};
+    SerialNumber serial;
+    for (U32 i = 0; i < SERIAL_NUMBER_WORDS; i++) {
+        serial.words[i] = *reinterpret_cast<const volatile U32*>(SERIAL_WORD_ADDRESSES[i]);
+    }
+    return serial;
+}
+
 void SystemInfoHal::reset() {
     NVIC_SystemReset();
 }

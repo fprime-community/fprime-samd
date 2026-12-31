@@ -12,6 +12,14 @@
 namespace Samd21 {
 namespace SystemInfoHardware {
 
+//! Number of 32-bit words in the 128-bit factory serial number
+static constexpr U32 SERIAL_NUMBER_WORDS = 4;
+
+//! 128-bit factory serial number, word 0 first (datasheet 11.3.3)
+struct SerialNumber {
+    U32 words[SERIAL_NUMBER_WORDS];
+};
+
 //! Hardware abstraction layer for MCU health and state queries
 //! This allows unit testing by providing stub implementations on non-MCU platforms
 struct SystemInfoHal {
@@ -22,6 +30,12 @@ struct SystemInfoHal {
     //! SYSTEM. UNKNOWN is returned when no known flag is set.
     //! \return Reason for the most recent reset
     static ResetReason getResetReason();
+
+    //! Read the 128-bit factory serial number from the NVM serial number words
+    //!
+    //! The serial number is unique only when all 128 bits are used.
+    //! \return Serial number, word 0 first
+    static SerialNumber getSerialNumber();
 
     //! Reset the MCU
     //!
@@ -42,6 +56,12 @@ struct SystemInfoState {
 
     //! Number of times reset() was called
     U32 reset_count;
+
+    //! Number of times getSerialNumber() was called
+    U32 get_serial_number_count;
+
+    //! Value returned by the next getSerialNumber() call
+    SerialNumber serial_number;
 };
 
 //! Get the global stub health state
@@ -54,6 +74,10 @@ void resetSystemInfoState();
 //! Set the value that getResetReason() will return
 //! \param reason Reset reason to report on the next getResetReason()
 void setResetReason(ResetReason reason);
+
+//! Set the value that getSerialNumber() will return
+//! \param serial Serial number to report on the next getSerialNumber()
+void setSerialNumber(const SerialNumber& serial);
 
 #endif
 
