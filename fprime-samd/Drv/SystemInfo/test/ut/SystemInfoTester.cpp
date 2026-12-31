@@ -45,8 +45,10 @@ void SystemInfoTester::assertEmitReports(ResetReason reason) {
 
     ASSERT_EVENTS_SIZE(1);
     ASSERT_EVENTS_SystemInfo_SIZE(1);
+    const SystemInfoHardware::SerialNumber& serial = SystemInfoHardware::getSystemInfoState().serial_number;
     ASSERT_EVENTS_SystemInfo(0, reason, SystemInfoVersion::PROJECT_COMMIT, SystemInfoVersion::FPRIME_COMMIT,
-                             SystemInfoVersion::SAMD_COMMIT);
+                             SystemInfoVersion::SAMD_COMMIT, serial.words[0], serial.words[1], serial.words[2],
+                             serial.words[3]);
 
     // One update per channel; the struct is reported field by field because it does not
     // fit FW_TLM_BUFFER_MAX_SIZE as a whole
@@ -90,6 +92,49 @@ void SystemInfoTester::testCommitStampsAreReported() {
     ASSERT_EQ(reported.samdCommit, SystemInfoVersion::SAMD_COMMIT);
 }
 
+void SystemInfoTester::testSerialNumberIsReported() {
+    REQUIREMENT("SAMD21-HEALTH-004: SystemInfo shall report the 128-bit factory serial number when emit() is called");
+
+    this->resetTest();
+
+    const SystemInfoHardware::SerialNumber serial = {{0x01234567, 0x89ABCDEF, 0xFEDCBA98, 0x76543210}};
+    SystemInfoHardware::setSerialNumber(serial);
+    this->component.emit();
+
+    ASSERT_EQ(SystemInfoHardware::getSystemInfoState().get_serial_number_count, 1u);
+    ASSERT_EVENTS_SystemInfo_SIZE(1);
+
+    // Each word must land in its own argument, in word order
+    const auto& reported = this->eventHistory_SystemInfo->at(0);
+    ASSERT_EQ(reported.serialWord0, serial.words[0]);
+    ASSERT_EQ(reported.serialWord1, serial.words[1]);
+    ASSERT_EQ(reported.serialWord2, serial.words[2]);
+    ASSERT_EQ(reported.serialWord3, serial.words[3]);
+}
+
+void SystemInfoTester::testReportCommand() {
+    REQUIREMENT("SAMD21-HEALTH-005: SystemInfo shall report its system information on receipt of the REPORT command");
+
+    this->resetTest();
+
+    const U32 cmdSeq = 7;
+    SystemInfoHardware::setResetReason(ResetReason::WATCHDOG_TIMER);
+    this->sendCmd_REPORT(0, cmdSeq);
+
+    ASSERT_CMD_RESPONSE_SIZE(1);
+    ASSERT_CMD_RESPONSE(0, SystemInfoComponentBase::OPCODE_REPORT, cmdSeq, Fw::CmdResponse::OK);
+
+    // The command reports exactly what emit() does, and must not reset the MCU
+    const SystemInfoHardware::SerialNumber& serial = SystemInfoHardware::getSystemInfoState().serial_number;
+    ASSERT_EVENTS_SIZE(1);
+    ASSERT_EVENTS_SystemInfo(0, ResetReason::WATCHDOG_TIMER, SystemInfoVersion::PROJECT_COMMIT,
+                             SystemInfoVersion::FPRIME_COMMIT, SystemInfoVersion::SAMD_COMMIT, serial.words[0],
+                             serial.words[1], serial.words[2], serial.words[3]);
+    ASSERT_TLM_SIZE(4);
+    ASSERT_TLM_ResetCause(0, ResetReason::WATCHDOG_TIMER);
+    ASSERT_EQ(SystemInfoHardware::getSystemInfoState().reset_count, 0u);
+}
+
 void SystemInfoTester::testHardwareQueriedOncePerCommand() {
     this->resetTest();
 
@@ -117,9 +162,11 @@ void SystemInfoTester::testRepeatedEmit() {
     ASSERT_TLM_ResetCause_SIZE(call_count);
     ASSERT_TLM_ProjectCommit_SIZE(call_count);
 
+    const SystemInfoHardware::SerialNumber& serial = SystemInfoHardware::getSystemInfoState().serial_number;
     for (U32 i = 0; i < call_count; i++) {
         ASSERT_EVENTS_SystemInfo(i, ResetReason::EXTERNAL, SystemInfoVersion::PROJECT_COMMIT,
-                                 SystemInfoVersion::FPRIME_COMMIT, SystemInfoVersion::SAMD_COMMIT);
+                                 SystemInfoVersion::FPRIME_COMMIT, SystemInfoVersion::SAMD_COMMIT, serial.words[0],
+                                 serial.words[1], serial.words[2], serial.words[3]);
         ASSERT_TLM_ResetCause(i, ResetReason::EXTERNAL);
         ASSERT_TLM_ProjectCommit(i, SystemInfoVersion::PROJECT_COMMIT);
     }

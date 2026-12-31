@@ -38,6 +38,13 @@ class SystemInfo final : public SystemInfoComponentBase {
     void RESET_cmdHandler(FwOpcodeType opCode,  //!< The opcode
                           U32 cmdSeq            //!< The command sequence number
                           ) override;
+
+    //! Handler implementation for command REPORT
+    //!
+    //! Report the system information event and telemetry, as at startup
+    void REPORT_cmdHandler(FwOpcodeType opCode,  //!< The opcode
+                           U32 cmdSeq            //!< The command sequence number
+                           ) override;
 };
 
 }  // namespace Samd21

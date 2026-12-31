@@ -29,6 +29,8 @@ class SystemInfoTester : public SystemInfoGTestBase {
     // Tests
     void testEmitSystemInfoReportsResetReason();
     void testCommitStampsAreReported();
+    void testSerialNumberIsReported();
+    void testReportCommand();
     void testHardwareQueriedOncePerCommand();
     void testRepeatedEmit();
     void testResetCommand();
