@@ -12,9 +12,7 @@ enum UsartDriverConfig {
     //! Length of the TX job queue
     USART_TX_BUFFER_N = 2,
 
-    //! Length of each Rx buffer
-    //! Each USART driver will allocate two Rx buffers
-    USART_RX_BUFFER_SIZE = 256,
+    // The Rx buffer size is set per instance: see UsartDriver::configure()
 };
 }  // namespace Samd21
 

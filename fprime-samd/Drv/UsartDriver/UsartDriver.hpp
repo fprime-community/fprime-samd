@@ -8,6 +8,7 @@
 #define Samd21_UsartDriver_HPP
 
 #include "Fw/DataStructures/FifoQueue.hpp"
+#include "Fw/Types/MemAllocator.hpp"
 #include "fprime-samd/Drv/Types/SercomKindEnumAc.hpp"
 #include "fprime-samd/Drv/Types/ThinBuffer.hpp"
 #include "fprime-samd/Drv/UsartDriver/UsartDriverComponentAc.hpp"
@@ -91,12 +92,22 @@ class UsartDriver final : public UsartDriverComponentBase {
         BAUD_921600 = 921600,
     };
 
+    //! Bytes of RX memory configure() allocates for a given per-buffer size: the
+    //! driver double-buffers RX, so two buffers of bufferSize bytes each. Use it
+    //! to size the allocator handed to configure().
+    static constexpr FwSizeType rxMemorySize(U16 bufferSize) { return 2 * static_cast<FwSizeType>(bufferSize); }
+
     //! Configure and enable the SERCOM USART peripheral.
     //!
     //! Makes no port calls, so it may be called before init() and connectComponents()
     //! (e.g. to bring a UART up early for fatal reporting through sendSync).
     //! sendSync is usable once this returns. Call start() later to begin
     //! reception and signal ready.
+    //!
+    //! The RX double buffer, rxMemorySize(rxBufferSize) bytes, is requested from
+    //! allocator: buffer A is the first rxBufferSize bytes, buffer B the next
+    //! rxBufferSize. Asserts if the allocator cannot supply all of it. Release it
+    //! with cleanup().
     void configure(SercomKind sercom,
                    RxPinOut rx,
                    TxPinOut tx,
@@ -106,7 +117,17 @@ class UsartDriver final : public UsartDriverComponentBase {
                    DataOrder data_order,
                    DataBits data_bits,
                    StopBits stop_bits,
-                   Parity parity);
+                   Parity parity,
+                   FwEnumStoreType allocationId,  //!< Identifier passed to the Fw::MemAllocator
+                   Fw::MemAllocator& allocator,   //!< Allocator supplying the RX double buffer
+                   U16 rxBufferSize               //!< Size of each of the two RX buffers in bytes (> 0)
+    );
+
+    //! Return the RX double buffer to the allocator given to configure().
+    //!
+    //! Call only after RX DMA has stopped: teardown, or a unit test. A no-op if
+    //! configure() was never called.
+    void cleanup();
 
     //! Arm the RX DMA and signal ready downstream.
     //!
@@ -202,12 +223,16 @@ class UsartDriver final : public UsartDriverComponentBase {
     //! DMA replies should come back in the same order
     Fw::FifoQueue<ThinBuffer, UsartDriverConfig::USART_TX_BUFFER_N> m_tx_queue;
 
-    struct RxBuffer {
-        U8 data[USART_RX_BUFFER_SIZE];
-    };
+    //! Rx buffers (A and B) for receiving data over the DMA, supplied by configure()
+    U8* m_rx_data[2];
 
-    //! Rx buffers (A and B) for receiving data over the DMA
-    RxBuffer m_rx[2];
+    //! Size of each Rx buffer in bytes, supplied by configure()
+    U16 m_rx_buffer_size;
+
+    //! Allocator the Rx buffers came from, and the id they were allocated under
+    Fw::MemAllocator* m_rx_allocator;
+    FwEnumStoreType m_rx_allocation_id;
+
     RxDmaBufferID m_active_rx;
 
     //! Tracks whether configure() has been called or not

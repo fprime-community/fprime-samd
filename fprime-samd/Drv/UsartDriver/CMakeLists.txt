@@ -47,5 +47,6 @@ register_fprime_ut(
         "${CMAKE_CURRENT_LIST_DIR}/test/ut/UsartDriverHardwareStub.cpp"
     DEPENDS
         STest # For rules-based testing
+        fprime-samd_Svc_StaticMallocator # RX memory for the driver under test
     UT_AUTO_HELPERS
 )

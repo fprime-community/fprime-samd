@@ -27,6 +27,10 @@ namespace Samd21 {
 UsartDriver::UsartDriver(const char* const compName)
     : UsartDriverComponentBase(compName),
       m_sercom(SercomKind::SERCOM_0),
+      m_rx_data{nullptr, nullptr},
+      m_rx_buffer_size(0),
+      m_rx_allocator(nullptr),
+      m_rx_allocation_id(0),
       m_active_rx(RxDmaBufferID::INVALID),
       m_configured(false),
       m_started(false),
@@ -55,11 +59,29 @@ void UsartDriver::configure(SercomKind sercom,
                             DataOrder data_order,
                             DataBits data_bits,
                             StopBits stop_bits,
-                            Parity parity) {
+                            Parity parity,
+                            FwEnumStoreType allocationId,
+                            Fw::MemAllocator& allocator,
+                            U16 rxBufferSize) {
     FW_ASSERT(!this->m_configured, sercom.e);
+    FW_ASSERT(rxBufferSize > 0, sercom.e);
+
+    // Acquire the RX double buffer. The allocator lowers the size (to 0) when it
+    // cannot supply the whole request, so check both the pointer and the size.
+    const FwSizeType requested = rxMemorySize(rxBufferSize);
+    FwSizeType size = requested;
+    bool recoverable = false;
+    U8* const rxMemory = static_cast<U8*>(allocator.allocate(allocationId, size, recoverable, alignof(U8)));
+    FW_ASSERT(rxMemory != nullptr, sercom.e, static_cast<FwAssertArgType>(requested));
+    FW_ASSERT(size >= requested, sercom.e, static_cast<FwAssertArgType>(size), static_cast<FwAssertArgType>(requested));
 
     // Store configuration
     m_sercom = sercom;
+    this->m_rx_allocator = &allocator;
+    this->m_rx_allocation_id = allocationId;
+    this->m_rx_data[0] = rxMemory;
+    this->m_rx_data[1] = rxMemory + rxBufferSize;
+    this->m_rx_buffer_size = rxBufferSize;
 
     // Configure and enable the SERCOM USART peripheral.
     UsartHardware::UsartHal::configure(sercom, rx, tx, clock, mode, baud_rate, data_order, data_bits, stop_bits,
@@ -74,6 +96,16 @@ void UsartDriver::configure(SercomKind sercom,
     this->m_configured = true;
 }
 
+void UsartDriver::cleanup() {
+    // Only configure() allocates, so there is nothing to return without it
+    if (this->m_rx_allocator != nullptr) {
+        this->m_rx_allocator->deallocate(this->m_rx_allocation_id, this->m_rx_data[0]);
+        this->m_rx_allocator = nullptr;
+        this->m_rx_data[0] = nullptr;
+        this->m_rx_data[1] = nullptr;
+    }
+}
+
 void UsartDriver::start() {
     FW_ASSERT(this->m_configured, this->m_sercom);
     FW_ASSERT(!this->m_started, this->m_sercom);
@@ -81,8 +113,8 @@ void UsartDriver::start() {
     // Queue the Rx buffer to get the DMA to start reading from the uart
     if (this->isConnected_dmaQueueOut_OutputPort(UsartDriver_DmaChannel::RX)) {
         // Send these buffers to the DMA
-        this->dmaQueueRxSend(ThinBuffer(this->m_rx[0].data, USART_RX_BUFFER_SIZE));
-        this->dmaQueueRxSend(ThinBuffer(this->m_rx[1].data, USART_RX_BUFFER_SIZE));
+        this->dmaQueueRxSend(ThinBuffer(this->m_rx_data[0], this->m_rx_buffer_size));
+        this->dmaQueueRxSend(ThinBuffer(this->m_rx_data[1], this->m_rx_buffer_size));
         this->dmaRxCircular_out(0);
     }
 
@@ -127,10 +159,10 @@ void UsartDriver::schedIn_handler(FwIndexType portNum, U32 context) {
                 CriticalSection cs;
                 partialRxDone = this->m_rx_done_count;
                 const auto currentRx = this->dmaRxRead_out(0);
-                FW_ASSERT(currentRx.get_btcnt() <= USART_RX_BUFFER_SIZE, this->m_sercom,
+                FW_ASSERT(currentRx.get_btcnt() <= this->m_rx_buffer_size, this->m_sercom,
                           static_cast<FwAssertArgType>(currentRx.get_btcnt()));
                 // Absolute count of bytes filled in the current DMA buffer so far
-                filled = static_cast<U16>(USART_RX_BUFFER_SIZE - currentRx.get_btcnt());
+                filled = static_cast<U16>(this->m_rx_buffer_size - currentRx.get_btcnt());
             }
 
             // Only wake activeIn if there is something new to drain
@@ -199,7 +231,7 @@ bool UsartDriver::activeIn_handler(FwIndexType portNum, U32 context) {
 
     if (lag == 1) {
         // The active buffer is complete: forward its remainder and move to the next
-        this->forwardRx(USART_RX_BUFFER_SIZE);
+        this->forwardRx(this->m_rx_buffer_size);
         this->advanceRx(1);
         didWork = true;
     }
@@ -217,7 +249,7 @@ bool UsartDriver::activeIn_handler(FwIndexType portNum, U32 context) {
 }
 
 bool UsartDriver::forwardRx(U16 filled) {
-    FW_ASSERT(filled <= USART_RX_BUFFER_SIZE, this->m_sercom, filled);
+    FW_ASSERT(filled <= this->m_rx_buffer_size, this->m_sercom, filled);
 
     // A fill level at or below what was already forwarded has nothing new. This
     // happens when a partial read races a completion: the read then sees the next
@@ -232,10 +264,10 @@ bool UsartDriver::forwardRx(U16 filled) {
     U8* data = nullptr;
     switch (this->m_active_rx) {
         case RxDmaBufferID::A:
-            data = this->m_rx[0].data;
+            data = this->m_rx_data[0];
             break;
         case RxDmaBufferID::B:
-            data = this->m_rx[1].data;
+            data = this->m_rx_data[1];
             break;
         default:
             FW_ASSERT(false, static_cast<FwAssertArgType>(this->m_active_rx));

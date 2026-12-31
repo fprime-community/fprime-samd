@@ -13,6 +13,8 @@ namespace Samd21 {
 
 // Out-of-line definitions for ODR-used static constexpr members
 constexpr U32 UsartDriverTester::DATA_REGISTER_ADDRESS;
+constexpr U16 UsartDriverTester::RX_BUFFER_SIZE;
+constexpr U16 UsartDriverTester::SMALL_RX_BUFFER_SIZE;
 
 // ----------------------------------------------------------------------
 // Construction and destruction
@@ -21,7 +23,7 @@ constexpr U32 UsartDriverTester::DATA_REGISTER_ADDRESS;
 UsartDriverTester::UsartDriverTester()
     : UsartDriverGTestBase("UsartDriverTester", UsartDriverTester::MAX_HISTORY_SIZE),
       component("UsartDriver"),
-      m_rx_remaining(USART_RX_BUFFER_SIZE) {
+      m_rx_remaining(RX_BUFFER_SIZE) {
     this->initComponents();
     this->connectPorts();
     UsartHardware::resetStubState();
@@ -58,11 +60,12 @@ void UsartDriverTester::resetTest() {
     this->clearHistory();
 }
 
-void UsartDriverTester::configureHardware() {
+void UsartDriverTester::configureHardware(U16 rxBufferSize) {
     this->component.configure(SercomKind::SERCOM_0, UsartDriver::RxPinOut::PAD3, UsartDriver::TxPinOut::PAD0,
                               UsartDriver::ClockMode::INTERNAL, UsartDriver::CommunicationMode::ASYNC,
                               UsartDriver::BaudRate::BAUD_115200, UsartDriver::DataOrder::LSB_FIRST,
-                              UsartDriver::DataBits::BITS_8, UsartDriver::StopBits::ONE, UsartDriver::Parity::NONE);
+                              UsartDriver::DataBits::BITS_8, UsartDriver::StopBits::ONE, UsartDriver::Parity::NONE, 0,
+                              this->m_rx_allocator, rxBufferSize);
 }
 
 void UsartDriverTester::configureStandard() {
@@ -135,7 +138,8 @@ void UsartDriverTester::testConfigureAllParameters() {
     this->component.configure(SercomKind::SERCOM_3, UsartDriver::RxPinOut::PAD1, UsartDriver::TxPinOut::PAD2_XCK_PAD3,
                               UsartDriver::ClockMode::EXTERNAL, UsartDriver::CommunicationMode::SYNC,
                               UsartDriver::BaudRate::BAUD_921600, UsartDriver::DataOrder::MSB_FIRST,
-                              UsartDriver::DataBits::BITS_9, UsartDriver::StopBits::TWO, UsartDriver::Parity::ODD);
+                              UsartDriver::DataBits::BITS_9, UsartDriver::StopBits::TWO, UsartDriver::Parity::ODD, 0,
+                              this->m_rx_allocator, RX_BUFFER_SIZE);
 
     ASSERT_EQ(this->stub().sercom, SercomKind::SERCOM_3);
     ASSERT_EQ(this->stub().rx, UsartDriver::RxPinOut::PAD1);
@@ -155,6 +159,82 @@ void UsartDriverTester::testConfigureTwice() {
     this->configureHardware();
 
     ASSERT_DEATH_IF_SUPPORTED(this->configureHardware(), "Assert:");
+}
+
+void UsartDriverTester::testConfigureRxBufferSize() {
+    REQUIREMENT(
+        "SAMD21-UART-008: The UsartDriver shall use the RX double buffer and per-buffer size supplied to "
+        "configure()");
+    this->resetTest();
+    this->configureHardware(SMALL_RX_BUFFER_SIZE);
+    this->component.start();
+
+    // Buffer A is the start of the supplied memory, buffer B follows it, and each
+    // DMA transfer is sized to the per-buffer size
+    ASSERT_from_dmaQueueOut_SIZE(2);
+    const U32 base = this->fromPortHistory_dmaQueueOut->at(0).destAddr;
+    ASSERT_EQ(this->fromPortHistory_dmaQueueOut->at(1).destAddr, base + SMALL_RX_BUFFER_SIZE);
+    // Only the two small buffers were taken from the allocator
+    ASSERT_EQ(this->m_rx_allocator.getUsed(), UsartDriver::rxMemorySize(SMALL_RX_BUFFER_SIZE));
+    for (U32 i = 0; i < 2; i++) {
+        ASSERT_EQ(this->fromPortHistory_dmaQueueOut->at(i).beat_count, SMALL_RX_BUFFER_SIZE);
+    }
+
+    // A partial fill level is measured against the configured size
+    this->setRxRemainingBytes(SMALL_RX_BUFFER_SIZE - 10);
+    this->invoke_to_schedIn(0, 0);
+    EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
+    ASSERT_from_recv_SIZE(1);
+    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), 10U);
+    ASSERT_EQ(this->recvBufferAddr(0), base);
+
+    // Completing buffer A forwards the rest of it and moves on to buffer B
+    this->injectDmaReply(UsartDriver_DmaChannel::RX, Samd21::Dma::Status::OK, 0);
+    EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
+    ASSERT_from_recv_SIZE(2);
+    ASSERT_EQ(this->fromPortHistory_recv->at(1).buffer.getSize(), static_cast<FwSizeType>(SMALL_RX_BUFFER_SIZE - 10));
+    ASSERT_EQ(this->recvBufferAddr(1), base + 10);
+
+    // The next partial read lands at the start of buffer B
+    this->clearHistory();
+    this->invoke_to_schedIn(0, 0);  // tick that sees the completion as RX busy: no read
+    this->setRxRemainingBytes(SMALL_RX_BUFFER_SIZE - 3);
+    this->invoke_to_schedIn(0, 0);
+    EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
+    ASSERT_from_recv_SIZE(1);
+    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), 3U);
+    ASSERT_EQ(this->recvBufferAddr(0), base + SMALL_RX_BUFFER_SIZE);
+}
+
+void UsartDriverTester::testConfigureAllocatorTooSmall() {
+    REQUIREMENT("SAMD21-UART-008: The UsartDriver shall assert if the allocator cannot supply the RX buffers");
+    this->resetTest();
+    // One byte per buffer more than m_rx_allocator holds
+    ASSERT_DEATH_IF_SUPPORTED(this->configureHardware(RX_BUFFER_SIZE + 1), "Assert:");
+}
+
+void UsartDriverTester::testConfigureZeroRxBufferSize() {
+    REQUIREMENT("SAMD21-UART-008: The UsartDriver shall require a non-zero RX buffer size");
+    this->resetTest();
+    ASSERT_DEATH_IF_SUPPORTED(this->configureHardware(0), "Assert:");
+}
+
+void UsartDriverTester::testCleanup() {
+    REQUIREMENT("SAMD21-UART-008: The UsartDriver shall return its RX buffers to the allocator on cleanup()");
+    this->resetTest();
+
+    // Before configure() there is nothing to return
+    this->component.cleanup();
+    ASSERT_EQ(this->m_rx_allocator.getUsed(), 0U);
+
+    this->configureStandard();
+    ASSERT_EQ(this->m_rx_allocator.getUsed(), UsartDriver::rxMemorySize(RX_BUFFER_SIZE));
+
+    // The single allocation is returned, so the arena resets; a second cleanup() is a no-op
+    this->component.cleanup();
+    ASSERT_EQ(this->m_rx_allocator.getUsed(), 0U);
+    this->component.cleanup();
+    ASSERT_EQ(this->m_rx_allocator.getUsed(), 0U);
 }
 
 // ----------------------------------------------------------------------
@@ -191,7 +271,7 @@ void UsartDriverTester::testStartQueuesRxBuffers() {
     for (U32 i = 0; i < 2; i++) {
         ASSERT_EQ(this->fromPortHistory_dmaQueueOut->at(i).trigger, Samd21::Dma::TriggerSource::SERCOM0_RX);
         ASSERT_EQ(this->fromPortHistory_dmaQueueOut->at(i).sourceAddr, DATA_REGISTER_ADDRESS);
-        ASSERT_EQ(this->fromPortHistory_dmaQueueOut->at(i).beat_count, USART_RX_BUFFER_SIZE);
+        ASSERT_EQ(this->fromPortHistory_dmaQueueOut->at(i).beat_count, RX_BUFFER_SIZE);
         ASSERT_TRUE(this->fromPortHistory_dmaQueueOut->at(i).incrementDestination);
         ASSERT_FALSE(this->fromPortHistory_dmaQueueOut->at(i).incrementSource);
     }
@@ -389,7 +469,7 @@ void UsartDriverTester::testSchedInNoData() {
     this->clearHistory();
 
     // Full buffer remaining => zero bytes received
-    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE);
+    this->setRxRemainingBytes(RX_BUFFER_SIZE);
     this->invoke_to_schedIn(0, 0);
 
     // schedIn only reads the DMA writeback; without new data nothing is recorded
@@ -411,7 +491,7 @@ void UsartDriverTester::testSchedInPartial() {
 
     // 10 bytes received into buffer A (remaining = SIZE - 10)
     const U16 received = 10;
-    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - received);
+    this->setRxRemainingBytes(RX_BUFFER_SIZE - received);
     this->invoke_to_schedIn(0, 0);
     // schedIn recorded a partial read, so activeIn forwards it and returns true
     EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
@@ -433,7 +513,7 @@ void UsartDriverTester::testSchedInRxOverflow() {
 
     // Simulate a SERCOM RX overflow flagged by the hardware.
     this->stub().rx_overflow = true;
-    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE);
+    this->setRxRemainingBytes(RX_BUFFER_SIZE);
     this->invoke_to_schedIn(0, 0);
 
     ASSERT_EQ(this->stub().rx_overflow_check_count, 1U);
@@ -452,14 +532,14 @@ void UsartDriverTester::testSchedInSkipsWhileRxBusy() {
     // A buffer completed since the last tick: RX is streaming, so the partial read
     // (which suspends the RX DMA channel) is skipped
     this->injectDmaReply(UsartDriver_DmaChannel::RX, Samd21::Dma::Status::OK, 0);
-    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 7);
+    this->setRxRemainingBytes(RX_BUFFER_SIZE - 7);
     this->invoke_to_schedIn(0, 0);
     ASSERT_from_dmaRxRead_SIZE(0);
 
     // The full buffer is still delivered by its completion
     EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
     ASSERT_from_recv_SIZE(1);
-    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), USART_RX_BUFFER_SIZE);
+    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), RX_BUFFER_SIZE);
 
     // No completion since the previous tick: RX is idle again and the tail is read
     this->invoke_to_schedIn(0, 0);
@@ -479,7 +559,7 @@ void UsartDriverTester::testRxPartialThenDone() {
     this->clearHistory();
 
     // Partial read of buffer A, then A completes before activeIn runs
-    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 20);
+    this->setRxRemainingBytes(RX_BUFFER_SIZE - 20);
     this->invoke_to_schedIn(0, 0);
     this->injectDmaReply(UsartDriver_DmaChannel::RX, Samd21::Dma::Status::OK, 0);
 
@@ -490,7 +570,7 @@ void UsartDriverTester::testRxPartialThenDone() {
     ASSERT_EQ(this->recvBufferAddr(0), this->rxBufferAddr(0));
     ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), 20U);
     ASSERT_EQ(this->recvBufferAddr(1), this->rxBufferAddr(0) + 20);
-    ASSERT_EQ(this->fromPortHistory_recv->at(1).buffer.getSize(), USART_RX_BUFFER_SIZE - 20);
+    ASSERT_EQ(this->fromPortHistory_recv->at(1).buffer.getSize(), RX_BUFFER_SIZE - 20);
 }
 
 void UsartDriverTester::testRxPartialRacesDone() {
@@ -502,7 +582,7 @@ void UsartDriverTester::testRxPartialRacesDone() {
     this->clearHistory();
 
     // Drain 100 bytes of A
-    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 100);
+    this->setRxRemainingBytes(RX_BUFFER_SIZE - 100);
     this->invoke_to_schedIn(0, 0);
     EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
     this->clearHistory();
@@ -510,7 +590,7 @@ void UsartDriverTester::testRxPartialRacesDone() {
     // A completed in hardware, but the completion interrupt is still pending when
     // schedIn reads the fill level: the read reports B's level (5) while the
     // completion count still names A. Nothing new for A, so nothing is recorded.
-    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 5);
+    this->setRxRemainingBytes(RX_BUFFER_SIZE - 5);
     this->invoke_to_schedIn(0, 0);
     EXPECT_FALSE(this->invoke_to_activeIn(0, 0));
     ASSERT_from_recv_SIZE(0);
@@ -520,7 +600,7 @@ void UsartDriverTester::testRxPartialRacesDone() {
     EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
     ASSERT_from_recv_SIZE(1);
     ASSERT_EQ(this->recvBufferAddr(0), this->rxBufferAddr(0) + 100);
-    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), USART_RX_BUFFER_SIZE - 100);
+    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), RX_BUFFER_SIZE - 100);
 }
 
 void UsartDriverTester::testRxPartialAfterDone() {
@@ -542,7 +622,7 @@ void UsartDriverTester::testRxPartialAfterDone() {
     // activeIn retires A: the partial carries B's completion count
     this->injectDmaReply(UsartDriver_DmaChannel::RX, Samd21::Dma::Status::OK, 0);
     this->invoke_to_schedIn(0, 0);
-    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 6);
+    this->setRxRemainingBytes(RX_BUFFER_SIZE - 6);
     this->invoke_to_schedIn(0, 0);
 
     EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
@@ -574,20 +654,20 @@ void UsartDriverTester::testRxBurstCompletions() {
     // Buffer number 99 lives in m_rx[1].
     ASSERT_from_recv_SIZE(1);
     ASSERT_EQ(this->recvBufferAddr(0), this->rxBufferAddr(1));
-    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), USART_RX_BUFFER_SIZE);
+    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), RX_BUFFER_SIZE);
 
     // Nothing left to do
     EXPECT_FALSE(this->invoke_to_activeIn(0, 0));
 
     // The dropped buffers are reported
-    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE);
+    this->setRxRemainingBytes(RX_BUFFER_SIZE);
     this->invoke_to_schedIn(0, 0);
     ASSERT_TLM_rxOverruns_SIZE(1);
     ASSERT_TLM_rxOverruns(0, completions - 1);
 
     // Reception carries on in the right buffer: number 100 lives in m_rx[0]
     this->clearHistory();
-    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 3);
+    this->setRxRemainingBytes(RX_BUFFER_SIZE - 3);
     this->invoke_to_schedIn(0, 0);
     EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
     ASSERT_from_recv_SIZE(1);
@@ -605,7 +685,7 @@ void UsartDriverTester::testRxOverrunOneLap() {
 
     // A partial of A was read, then A and B both complete before activeIn runs:
     // the DMA is back in A, so A (and the stale partial of it) are lost; B is intact.
-    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 10);
+    this->setRxRemainingBytes(RX_BUFFER_SIZE - 10);
     this->invoke_to_schedIn(0, 0);
     this->injectDmaReply(UsartDriver_DmaChannel::RX, Samd21::Dma::Status::OK, 0);
     this->injectDmaReply(UsartDriver_DmaChannel::RX, Samd21::Dma::Status::OK, 0);
@@ -613,7 +693,7 @@ void UsartDriverTester::testRxOverrunOneLap() {
     EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
     ASSERT_from_recv_SIZE(1);
     ASSERT_EQ(this->recvBufferAddr(0), this->rxBufferAddr(1));
-    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), USART_RX_BUFFER_SIZE);
+    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), RX_BUFFER_SIZE);
 }
 
 void UsartDriverTester::testTxBurstCompletions() {
@@ -671,13 +751,13 @@ void UsartDriverTester::testRxMultiplePartials() {
     this->clearHistory();
 
     // First tick: 10 bytes
-    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 10);
+    this->setRxRemainingBytes(RX_BUFFER_SIZE - 10);
     this->invoke_to_schedIn(0, 0);
     // A partial read was recorded, so activeIn forwards it and returns true
     EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
 
     // Second tick: total 25 bytes => 15 new bytes at offset 10
-    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 25);
+    this->setRxRemainingBytes(RX_BUFFER_SIZE - 25);
     this->invoke_to_schedIn(0, 0);
     EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
 
@@ -702,7 +782,7 @@ void UsartDriverTester::testRxBufferDone() {
     // Entire buffer A is forwarded downstream
     ASSERT_from_recv_SIZE(1);
     ASSERT_EQ(this->recvBufferAddr(0), this->rxBufferAddr(0));
-    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), USART_RX_BUFFER_SIZE);
+    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), RX_BUFFER_SIZE);
 }
 
 void UsartDriverTester::testRxBufferFlip() {
@@ -719,7 +799,7 @@ void UsartDriverTester::testRxBufferFlip() {
     EXPECT_TRUE(this->invoke_to_activeIn(0, 0));
 
     // A partial on buffer B should now index into m_rx[1]
-    this->setRxRemainingBytes(USART_RX_BUFFER_SIZE - 4);
+    this->setRxRemainingBytes(RX_BUFFER_SIZE - 4);
     this->invoke_to_schedIn(0, 0);  // first tick sees the completion: RX busy, skip the read
     this->invoke_to_schedIn(0, 0);  // RX idle since the last tick: read the partial
     // The second schedIn tick recorded a partial read, so activeIn returns true
@@ -738,7 +818,7 @@ void UsartDriverTester::testRxBufferFlip() {
     // Remainder of B after the 4 already-processed bytes is forwarded
     ASSERT_from_recv_SIZE(1);
     ASSERT_EQ(this->recvBufferAddr(0), this->rxBufferAddr(1) + 4);
-    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), USART_RX_BUFFER_SIZE - 4);
+    ASSERT_EQ(this->fromPortHistory_recv->at(0).buffer.getSize(), RX_BUFFER_SIZE - 4);
 }
 
 void UsartDriverTester::testRecvReturnIn() {
@@ -828,7 +908,8 @@ void UsartDriverTester::testTriggerSourceMapping() {
         comp.configure(sercoms[i], UsartDriver::RxPinOut::PAD3, UsartDriver::TxPinOut::PAD0,
                        UsartDriver::ClockMode::INTERNAL, UsartDriver::CommunicationMode::ASYNC,
                        UsartDriver::BaudRate::BAUD_115200, UsartDriver::DataOrder::LSB_FIRST,
-                       UsartDriver::DataBits::BITS_8, UsartDriver::StopBits::ONE, UsartDriver::Parity::NONE);
+                       UsartDriver::DataBits::BITS_8, UsartDriver::StopBits::ONE, UsartDriver::Parity::NONE, 0,
+                       this->m_rx_allocator, RX_BUFFER_SIZE);
         comp.start();
 
         // start() queues both RX buffers with the SERCOM's RX trigger
@@ -841,6 +922,9 @@ void UsartDriverTester::testTriggerSourceMapping() {
         comp.get_send_InputPort(0)->invoke(buffer);
         ASSERT_from_dmaQueueOut_SIZE(3);
         ASSERT_EQ(this->fromPortHistory_dmaQueueOut->at(2).trigger, expected_tx[i]);
+
+        // Return the RX buffers so the next SERCOM's driver can take them
+        comp.cleanup();
     }
 }
 
