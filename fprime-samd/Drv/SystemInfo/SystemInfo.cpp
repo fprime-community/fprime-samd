@@ -25,9 +25,11 @@ SystemInfo::~SystemInfo() {}
 
 void SystemInfo::emit() {
     const ResetReason resetReason = SystemInfoHardware::SystemInfoHal::getResetReason();
+    const SystemInfoHardware::SerialNumber serial = SystemInfoHardware::SystemInfoHal::getSerialNumber();
 
     this->log_ACTIVITY_HI_SystemInfo(resetReason, SystemInfoVersion::PROJECT_COMMIT, SystemInfoVersion::FPRIME_COMMIT,
-                                     SystemInfoVersion::SAMD_COMMIT);
+                                     SystemInfoVersion::SAMD_COMMIT, serial.words[0], serial.words[1], serial.words[2],
+                                     serial.words[3]);
 
     this->tlmWrite_ResetCause(resetReason);
     this->tlmWrite_ProjectCommit(SystemInfoVersion::PROJECT_COMMIT);
@@ -44,6 +46,11 @@ void SystemInfo::RESET_cmdHandler(FwOpcodeType opCode, U32 cmdSeq) {
     // for the dispatcher to see the command complete
     this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::OK);
     SystemInfoHardware::SystemInfoHal::reset();
+}
+
+void SystemInfo::REPORT_cmdHandler(FwOpcodeType opCode, U32 cmdSeq) {
+    this->emit();
+    this->cmdResponse_out(opCode, cmdSeq, Fw::CmdResponse::OK);
 }
 
 }  // namespace Samd21

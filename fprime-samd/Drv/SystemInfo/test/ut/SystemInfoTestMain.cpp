@@ -17,6 +17,16 @@ TEST(Nominal, testCommitStampsAreReported) {
     tester.testCommitStampsAreReported();
 }
 
+TEST(Nominal, testSerialNumberIsReported) {
+    Samd21::SystemInfoTester tester;
+    tester.testSerialNumberIsReported();
+}
+
+TEST(Nominal, testReportCommand) {
+    Samd21::SystemInfoTester tester;
+    tester.testReportCommand();
+}
+
 TEST(Nominal, testHardwareQueriedOncePerCommand) {
     Samd21::SystemInfoTester tester;
     tester.testHardwareQueriedOncePerCommand();

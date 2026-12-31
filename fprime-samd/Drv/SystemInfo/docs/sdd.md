@@ -4,15 +4,17 @@ A component for reporting system information about the SAMD21 MCU.
 
 ## 1. Introduction
 
-`SystemInfo` reports two kinds of startup/diagnostic information: the cause
-of the MCU's most recent reset, and the git commit of each of the three
-repositories baked into the flashed image (project, fprime, fprime-samd).
-Both are needed to answer "what is actually running, and why did it restart"
-from the ground without a debug session. It also provides a `RESET` command
+`SystemInfo` reports three kinds of startup/diagnostic information: the cause
+of the MCU's most recent reset, the git commit of each of the three
+repositories baked into the flashed image (project, fprime, fprime-samd), and
+the MCU's 128-bit factory serial number. Together they answer "which board is
+this, what is actually running, and why did it restart" from the ground
+without a debug session. It also provides a `RESET` command
 to reset the MCU from the ground.
 
-Reporting is triggered by calling the public `emit()` method directly —
-it is not exposed as a command. The reset cause is read fresh from hardware on
+Reporting is triggered by calling the public `emit()` method directly
+(typically once at startup), or from the ground with the `REPORT` command,
+which calls `emit()`. The reset cause is read fresh from hardware on
 every call rather than cached at construction, so it reflects whatever most
 recently reset the MCU even if `emit()` is called repeatedly. The commit
 stamps are build-time constants burned into a generated header
@@ -25,11 +27,20 @@ stamps are build-time constants burned into a generated header
 | SAMD21-HEALTH-001 | SystemInfo shall report the cause of the most recent reset when emit() is called.    | Unit Test  |
 | SAMD21-HEALTH-002 | SystemInfo shall report the build commits of the project, fprime and fprime-samd.     | Unit Test  |
 | SAMD21-HEALTH-003 | SystemInfo shall reset the MCU on receipt of the RESET command.                        | Unit Test  |
+| SAMD21-HEALTH-004 | SystemInfo shall report the 128-bit factory serial number when emit() is called.      | Unit Test  |
+| SAMD21-HEALTH-005 | SystemInfo shall report its system information on receipt of the REPORT command.      | Unit Test  |
 
 ## 3. Design
 
 `emit()` reads the current reset cause and the build commit stamps, and
-reports both as an event and as telemetry.
+reports both as an event and as telemetry. It also reads the factory serial
+number and reports it in the event only (see §7).
+
+The serial number is four 32-bit words read from the NVM serial number
+locations (datasheet §11.3.3): word 0 at `0x0080A00C` and words 1-3 at
+`0x0080A040`, `0x0080A044` and `0x0080A048`. Word 0 is not contiguous with
+the others. The datasheet guarantees uniqueness only across all 128 bits, so
+all four words are reported, in word order.
 
 The `RESET` command responds `OK` and then resets the MCU through the HAL
 (`NVIC_SystemReset()`, a system reset request via the Cortex-M0+ `AIRCR`
@@ -62,12 +73,13 @@ Plus the standard `Fw.Command`, `Fw.Event` and `Fw.Channel` autocoded ports.
 | Command | Kind | Arguments | Description                                         |
 | ------- | ---- | --------- | --------------------------------------------------- |
 | `RESET` | sync | —         | Respond `OK`, then reset the MCU. Does not return.  |
+| `REPORT` | sync | —        | Call `emit()`, then respond `OK`.                   |
 
 ## 6. Events
 
 | Event        | Severity      | Arguments                                                     | Description                      |
 | ------------ | ------------- | ------------------------------------------------------------- | --------------------------------- |
-| `SystemInfo` | activity high | `resetReason`, `projectCommit`, `fprimeCommit`, `samdCommit`  | Reset cause + the three build commits, on `emit()` |
+| `SystemInfo` | activity high | `resetReason`, `projectCommit`, `fprimeCommit`, `samdCommit`, `serialWord0`-`serialWord3` | Reset cause, the three build commits and the factory serial number, on `emit()` |
 
 ## 7. Telemetry
 
@@ -84,8 +96,12 @@ A struct carrying all four fields serializes to 28 bytes (a 4-byte
 `FW_TLM_BUFFER_MAX_SIZE` of 8 (`config-moonfallpm/FpConstants.fpp`) — writing
 it would fail serialization and trip `FW_ASSERT` inside the autocoded
 `tlmWrite`. Each channel above fits the 8-byte budget exactly, so no
-project-wide buffer growth is needed. The event is unaffected because
-`FW_LOG_BUFFER_MAX_SIZE` is 120.
+project-wide buffer growth is needed.
+
+The serial number is reported in the event only, not as channels: it never
+changes, so channels would add telemetry with no new information. The
+`SystemInfo` event arguments serialize to 41 bytes (a 1-byte `ResetReason`,
+three `U64`s and four `U32`s), which must fit `FW_LOG_BUFFER_MAX_SIZE`.
 
 ## 8. Configuration
 
