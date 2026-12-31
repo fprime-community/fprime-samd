@@ -13,6 +13,7 @@
 #include "fprime-samd/Drv/UsartDriver/UsartDriverGTestBase.hpp"
 #include "fprime-samd/Drv/UsartDriver/UsartDriverHardware.hpp"
 #include "fprime-samd/Drv/UsartDriver/UsartDriver_DmaChannelEnumAc.hpp"
+#include "fprime-samd/Svc/StaticMallocator/StaticMallocator.hpp"
 
 namespace Samd21 {
 
@@ -27,6 +28,12 @@ class UsartDriverTester : public UsartDriverGTestBase {
     // Stub SERCOM DATA register address returned by the HAL getDataRegisterAddress()
     static constexpr U32 DATA_REGISTER_ADDRESS = 0x42000428;
 
+    // Size of each RX buffer passed to configure() by configureHardware()
+    static constexpr U16 RX_BUFFER_SIZE = 256;
+
+    // Non-default RX buffer size used by testConfigureRxBufferSize()
+    static constexpr U16 SMALL_RX_BUFFER_SIZE = 64;
+
     // Construction and destruction
     UsartDriverTester();
     ~UsartDriverTester();
@@ -39,6 +46,10 @@ class UsartDriverTester : public UsartDriverGTestBase {
     void testConfigureNominal();
     void testConfigureAllParameters();
     void testConfigureTwice();
+    void testConfigureRxBufferSize();
+    void testConfigureAllocatorTooSmall();
+    void testConfigureZeroRxBufferSize();
+    void testCleanup();
 
     // start()
     void testStartNominal();
@@ -102,8 +113,9 @@ class UsartDriverTester : public UsartDriverGTestBase {
     //! Reset both the tester history and the stub hardware state
     void resetTest();
 
-    //! Call configure() with the standard 115200 8N1 LSB-first setup, without start()
-    void configureHardware();
+    //! Call configure() with the standard 115200 8N1 LSB-first setup, without start().
+    //! RX memory comes from m_rx_allocator, split into two buffers of rxBufferSize bytes.
+    void configureHardware(U16 rxBufferSize = RX_BUFFER_SIZE);
 
     //! configureHardware() followed by start(). Also captures the two RX buffer
     //! base addresses from the dmaQueueOut history (destAddr of each RX transfer)
@@ -144,6 +156,9 @@ class UsartDriverTester : public UsartDriverGTestBase {
 
     //! Backing store for TX test buffers
     U8 m_tx_data[64];
+
+    //! Supplies the RX double buffer to the driver in configureHardware()
+    StaticMallocator<UsartDriver::rxMemorySize(RX_BUFFER_SIZE)> m_rx_allocator;
 
     //! RX buffer base addresses captured from start()'s dmaQueueOut calls
     U32 m_rx_buffer_addr[2];

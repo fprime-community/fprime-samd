@@ -30,6 +30,30 @@ TEST(Configure, Twice) {
     tester.testConfigureTwice();
 }
 
+TEST(Configure, RxBufferSize) {
+    COMMENT("configure() uses the supplied RX memory and per-buffer size");
+    Samd21::UsartDriverTester tester;
+    tester.testConfigureRxBufferSize();
+}
+
+TEST(Configure, AllocatorTooSmall) {
+    COMMENT("configure() asserts when the allocator cannot supply both RX buffers");
+    Samd21::UsartDriverTester tester;
+    tester.testConfigureAllocatorTooSmall();
+}
+
+TEST(Configure, ZeroRxBufferSize) {
+    COMMENT("configure() asserts on a zero RX buffer size");
+    Samd21::UsartDriverTester tester;
+    tester.testConfigureZeroRxBufferSize();
+}
+
+TEST(Configure, Cleanup) {
+    COMMENT("cleanup() returns the RX buffers to the allocator, and is a no-op otherwise");
+    Samd21::UsartDriverTester tester;
+    tester.testCleanup();
+}
+
 // ----------------------------------------------------------------------
 // start()
 // ----------------------------------------------------------------------

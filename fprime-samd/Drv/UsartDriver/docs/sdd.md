@@ -19,7 +19,7 @@ The driver uses a dual-buffer circular receive strategy with DMA channels for bo
 | SAMD21-UART-005 | The UsartDriver shall queue TX requests with asynchronous completion                                                                                                                                                                                                                          | Unit Test, Hardware Test |
 | SAMD21-UART-006 | The UsartDriver shall provide synchronous blocking transmission for early boot diagnostics                                                                                                                                                                                                    | Unit Test, Hardware Test |
 | SAMD21-UART-007 | The UsartDriver shall continue operating when RX data arrives faster than it is drained, discarding unread data and counting it in telemetry                                                                                                                                                  | Unit Test                |
-| SAMD21-UART-008 | The UsartDriver shall use only static memory: two RX buffers of `USART_RX_BUFFER_SIZE` bytes and a TX queue of `USART_TX_BUFFER_N` entries per instance, with no heap allocation                                                                                                              | Inspection               |
+| SAMD21-UART-008 | The UsartDriver shall take its two RX buffers, of a per-instance size given to `configure()`, from a caller-supplied `Fw::MemAllocator`, shall assert if the allocator cannot supply them, and shall return them on `cleanup()`; its TX queue shall hold `USART_TX_BUFFER_N` entries | Inspection               |
 | SAMD21-UART-009 | The UsartDriver shall sustain continuous RX and TX at 115200 baud through the F´ uplink/downlink path without data loss                                                                                                                                                                        | Hardware Test            |
 
 ## 3. Design
@@ -147,17 +147,26 @@ void configure(SercomKind sercom,
                DataOrder data_order,
                DataBits data_bits,
                StopBits stop_bits,
-               Parity parity);
+               Parity parity,
+               FwEnumStoreType allocationId,
+               Fw::MemAllocator& allocator,
+               U16 rxBufferSize);
 
 void start();
+
+void cleanup();
+
+static constexpr FwSizeType rxMemorySize(U16 bufferSize);  // 2 * bufferSize
 ```
 
 Initialization is split into two calls:
 
-- `configure()` programs and enables the SERCOM. It makes **no port calls**, so it may be called before `init()` and `connectComponents()`. After it returns, `sendSync` is usable. A deployment can call it early so the fatal path (`sendSync`) works while the rest of the topology is still being set up.
+- `configure()` programs and enables the SERCOM and takes `rxMemorySize(rxBufferSize)` bytes from `allocator` for the two RX buffers (A is the first `rxBufferSize` bytes, B the next). It asserts if `rxBufferSize` is 0 or the allocator cannot supply the whole request. It makes **no port calls**, so it may be called before `init()` and `connectComponents()`. After it returns, `sendSync` is usable. A deployment can call it early so the fatal path (`sendSync`) works while the rest of the topology is still being set up.
 - `start()` queues the RX buffers to the DMA, sets circular mode, and invokes `ready`. It calls output ports, so it must run after `init()` and `connectComponents()`. Call it from the `startTasks` phase. With `FW_DIRECT_PORT_CALLS`, the output port target is chosen by the instance ID set in `init()`. A port call made before `init()` goes to the wrong instance when the deployment has more than one `UsartDriver`.
 
 `schedIn` does nothing until `start()` has run, because it reads the RX DMA channel that `start()` fills.
+
+`cleanup()` returns the RX buffers to the allocator. Call it only once RX DMA has stopped (the `tearDownComponents` phase, or a unit test). It is a no-op if `configure()` was never called.
 
 ### 3.5 Transmission Architecture
 
@@ -199,7 +208,7 @@ The driver implements a double-buffered circular receive strategy with per-tick 
 A counter cannot overflow however far the main loop falls behind. This replaced an earlier signal queue whose overflow asserted when RX arrived faster than the cycler drained it.
 
 **Per-Tick RX Polling (partial reads):**
-- On a `schedIn` tick with RX idle, the DMA's remaining beat count is read via `dmaRxRead_out()` without modifying the descriptor, giving the fill level `USART_RX_BUFFER_SIZE - btcnt`
+- On a `schedIn` tick with RX idle, the DMA's remaining beat count is read via `dmaRxRead_out()` without modifying the descriptor, giving the fill level `rxBufferSize - btcnt`
 - The fill level is recorded together with the completion count it was read under (both inside a critical section), and only if it shows something new
 - `activeIn` applies a partial read only to the buffer it was taken for. It applies a partial for the active buffer before that buffer's completion, and one for the next buffer after it. A partial for a buffer that has since been retired or dropped is discarded.
 - A fill level at or below what was already forwarded is ignored. This covers a read that races a completion: the DMA has moved to the next buffer (low fill level) while its completion interrupt is still pending (count names the old buffer).
@@ -279,17 +288,13 @@ namespace Samd21 {
 enum UsartDriverConfig {
     //! Length of the TX job queue
     USART_TX_BUFFER_N = 2,
-
-    //! Length of each Rx buffer
-    //! Each USART driver will allocate two Rx buffers
-    USART_RX_BUFFER_SIZE = 256,
 };
 }
 ```
 
 **Configuration Notes:**
-- `USART_TX_BUFFER_N`: Increasing this allows more TX requests to be queued simultaneously, reducing `SEND_RETRY` occurrences under high TX load. Default is 2.
-- `USART_RX_BUFFER_SIZE`: Each UsartDriver instance allocates **two** RX buffers of this size statically. Total memory per instance = `2 * USART_RX_BUFFER_SIZE` bytes. On SAMD21 with 16KB RAM, this is a significant allocation — size accordingly. Default is 256 bytes (512 bytes total per instance).
+- `USART_TX_BUFFER_N`: Increasing this allows more TX requests to be queued simultaneously, reducing `SEND_RETRY` occurrences under high TX load. It only helps if the senders can have more than this many buffers in flight at once. Default is 2.
+- **RX buffer size** is set per instance by the `rxBufferSize` argument to `configure()`, so instances can differ. Each instance takes `rxMemorySize(rxBufferSize)` = `2 * rxBufferSize` bytes from its allocator. On SAMD21 with 16KB RAM this is a significant allocation, so size each instance for its link. A buffer must be drained before the DMA laps it: at a given baud rate a smaller buffer tolerates a shorter main-loop stall before `rxOverruns` counts a loss (§3.6).
 
 ### 4.2 Error Handling
 
@@ -319,7 +324,10 @@ usartDriver.configure(
     UsartDriver::DataOrder::LSB_FIRST,  // Standard
     UsartDriver::DataBits::BITS_8,
     UsartDriver::StopBits::ONE,
-    UsartDriver::Parity::NONE
+    UsartDriver::Parity::NONE,
+    0,                        // allocation id
+    usartRxAllocator,         // e.g. Samd21::StaticMallocator<UsartDriver::rxMemorySize(256)>
+    256                       // bytes per RX buffer
 );
 ```
 
@@ -338,17 +346,22 @@ instance usartDriver: Samd21.UsartDriver base id 0xF00 {
     phase Fpp.ToCpp.Phases.startTasks """
     usartDriver.start();
     """
+
+    phase Fpp.ToCpp.Phases.tearDownComponents """
+    usartDriver.cleanup();
+    """
 }
 ```
 
 **Configuration Steps:**
 The `configure()` method performs the following:
 1. Validates configuration parameters (called only once)
-2. Enables SERCOM peripheral clock and assigns GCLK0 (48MHz)
-3. Builds and writes CTRLA/CTRLB registers (mode, pins, parity, stop bits, data bits)
-4. Calculates and writes BAUD register (for internal clock mode)
-5. Enables USART peripheral, transmitter, and receiver
-6. Initializes the RX state machine
+2. Takes the two RX buffers from the allocator (asserts if it cannot supply them)
+3. Enables SERCOM peripheral clock and assigns GCLK0 (48MHz)
+4. Builds and writes CTRLA/CTRLB registers (mode, pins, parity, stop bits, data bits)
+5. Calculates and writes BAUD register (for internal clock mode)
+6. Enables USART peripheral, transmitter, and receiver
+7. Initializes the RX state machine
 
 The `start()` method then performs the following:
 1. Queues both RX buffers to the RX DMA channel
@@ -457,11 +470,10 @@ This component has been tested on the following hardware venues with the followi
 ### 5.2 Memory Usage
 
 - **Static per instance** (SAMD21-UART-008):
-  - Component state: ~60 bytes (counters, RX state, flags)
-  - RX buffers: `2 * USART_RX_BUFFER_SIZE` bytes (default: 512 bytes)
+  - Component state: ~70 bytes (counters, RX state, RX buffer pointers, allocator reference, flags)
   - TX queue: `USART_TX_BUFFER_N * sizeof(ThinBuffer)` (8 bytes each)
-  - **Total**: about 590 bytes per instance with the default config, plus the F´ component base
-- **Dynamic**: 0 bytes (no heap allocations)
+- **From the allocator per instance**: `2 * rxBufferSize` bytes of RX buffers, taken once in `configure()`. With `Samd21::StaticMallocator` this is static memory in the deployment, plus the allocator's own bookkeeping.
+- **Heap**: none, unless the deployment passes a heap-backed allocator
 - **Stack**: Minimal (< 100 bytes worst-case for handler call chains)
 
 ### 5.3 Limitations
