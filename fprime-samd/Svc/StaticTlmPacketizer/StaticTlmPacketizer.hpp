@@ -34,8 +34,8 @@ class StaticTlmPacketizer final : public StaticTlmPacketizerComponentBase {
     //! Handler implementation for pktSendIn
     //!
     //! Send a telemetry packet
-    void pktSendIn_handler(FwIndexType portNum,  //!< The port number
-                           U32 context           //!< The call order
+    void pktSendIn_handler(FwIndexType portNum,  //!< The port number (packet id)
+                           U32 context           //!< Passed through to pktSendOut
                            ) override;
 
     //! Handler implementation for tlmRecvIn
@@ -61,8 +61,9 @@ class StaticTlmPacketizer final : public StaticTlmPacketizerComponentBase {
                              ) override;
 
   private:
-    //! Send a telemetry packet given its id
-    Fw::Success sendPkt(FwTlmPacketizeIdType id);
+    //! Send a telemetry packet given its id. context is passed to every pktSendOut call: the
+    //! pktSendIn caller's context, or 0 for SEND_PKT.
+    Fw::Success sendPkt(FwTlmPacketizeIdType id, U32 context);
 
     //! Emit PacketNotFound. Kept out of line so the event's LogBuffer is only on the stack
     //! when the event is logged, not reserved in sendPkt()'s frame on every send.

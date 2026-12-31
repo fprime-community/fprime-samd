@@ -18,13 +18,18 @@ namespace Samd21 {
 // ----------------------------------------------------------------------
 
 TmFramerTester ::TmFramerTester(bool connectDriver)
-    : TmFramerGTestBase("TmFramerTester", TmFramerTester::MAX_HISTORY_SIZE), component("TmFramer") {
+    : TmFramerGTestBase("TmFramerTester", TmFramerTester::MAX_HISTORY_SIZE), component("TmFramer"), m_sentPort() {
+    for (FwIndexType link = 0; link < TmFramer::NUM_LINKS; link++) {
+        this->m_permit[link] = true;
+    }
     this->initComponents();
     this->connectPorts();
 
-    // Signal that driver is connected -- required before any flush can occur
+    // Signal that every link's driver is connected -- required before any of its frames can go out
     if (connectDriver) {
-        invoke_to_drvConnected(0);
+        for (FwIndexType link = 0; link < TmFramer::NUM_LINKS; link++) {
+            invoke_to_drvConnected(link);
+        }
     }
 }
 
@@ -226,15 +231,15 @@ void TmFramerTester ::testFrameCountWrapAround() {
     // confirm the counts wrap back around rather than overflowing/asserting. Checks the
     // component's own counters directly (via friendship) rather than keeping 257 frames of
     // port history alive.
-    ASSERT_EQ(this->component.m_masterFrameCount, 0);
+    ASSERT_EQ(this->component.m_links[0].masterFrameCount, 0);
     for (U32 i = 0; i < 257; i++) {
         sendPacket(ComCfg::Apid::FW_PACKET_TELEM, 10);
         invoke_to_schedIn(0, 0);
         returnBuffer(0);
         this->fromPortHistory_drvSendOut->clear();
     }
-    ASSERT_EQ(this->component.m_masterFrameCount, 1);  // wrapped: 257 mod 256 == 1
-    ASSERT_EQ(this->component.m_virtualFrameCount, 1);
+    ASSERT_EQ(this->component.m_links[0].masterFrameCount, 1);  // wrapped: 257 mod 256 == 1
+    ASSERT_EQ(this->component.m_links[0].virtualFrameCount, 1);
 }
 
 void TmFramerTester ::testUnexpectedBufferReturn() {
@@ -466,9 +471,228 @@ void TmFramerTester ::testFullFrameBeforeConnected() {
     ASSERT_EQ(getSpacePacketSeqCount(fileFrame, 0), 0);
 }
 
+void TmFramerTester ::testPerLinkRouting() {
+    // schedIn sends the open frame only while no other frame is in flight, so each frame is
+    // returned before the next schedIn
+    // Frame buffers are reused once returned, so each frame is checked before its return
+    const FwSizeType idleOffset = Svc::Ccsds::SpacePacketHeader::SERIALIZED_SIZE + 20;
+    sendPacket(ComCfg::Apid::FW_PACKET_TELEM, 20, 0x10, 0);
+    invoke_to_schedIn(0, 0);
+    ASSERT_EQ(sentOn(0), 1U);
+    EXPECT_EQ(getSpacePacketApid(frameOn(0, 0), 0), static_cast<U16>(ComCfg::Apid::FW_PACKET_TELEM));
+    // Only one packet in the frame: the next thing is the idle packet
+    EXPECT_EQ(getSpacePacketApid(frameOn(0, 0), idleOffset), static_cast<U16>(ComCfg::Apid::SPP_IDLE_PACKET));
+    returnSent(0);
+
+    sendPacket(ComCfg::Apid::FW_PACKET_LOG, 20, 0x11, 1);
+    invoke_to_schedIn(0, 0);
+    ASSERT_EQ(sentOn(0), 1U);
+    ASSERT_EQ(sentOn(1), 1U);
+    EXPECT_EQ(getSpacePacketApid(frameOn(1, 0), 0), static_cast<U16>(ComCfg::Apid::FW_PACKET_LOG));
+    EXPECT_EQ(getSpacePacketApid(frameOn(1, 0), idleOffset), static_cast<U16>(ComCfg::Apid::SPP_IDLE_PACKET));
+
+    // bufferPacketIn routes the same way
+    returnSent(1);
+    ASSERT_EQ(offerBuffer(ComCfg::Apid::FW_PACKET_FILE, 40, 0x12, 1), PacketQueueStatus::QUEUED);
+    invoke_to_schedIn(0, 0);
+    ASSERT_EQ(sentOn(1), 2U);
+    EXPECT_EQ(getSpacePacketApid(frameOn(1, 1), 0), static_cast<U16>(ComCfg::Apid::FW_PACKET_FILE));
+}
+
+void TmFramerTester ::testLinkChangeClosesFrame() {
+    sendPacket(ComCfg::Apid::FW_PACKET_TELEM, 20, 0x20, 0);
+    ASSERT_from_drvSendOut_SIZE(0);
+    // A packet for link 1 closes link 0's open frame, which goes straight out (permitted)
+    sendPacket(ComCfg::Apid::FW_PACKET_TELEM, 20, 0x21, 1);
+    ASSERT_EQ(sentOn(0), 1U);
+    ASSERT_EQ(sentOn(1), 0U);
+    // Link 1's frame waits on schedIn while link 0's is in flight, then goes out
+    invoke_to_schedIn(0, 0);
+    ASSERT_EQ(sentOn(1), 0U);
+    returnSent(0);
+    invoke_to_schedIn(0, 0);
+    ASSERT_EQ(sentOn(1), 1U);
+    // Only link 1's packet is in its frame
+    EXPECT_EQ(getSpacePacketSeqCount(frameOn(1, 0), 0), 0);
+}
+
+void TmFramerTester ::testPerLinkCounts() {
+    // Link 0: three frames of TELEM; link 1: one frame of TELEM. Counts restart per link.
+    // Frame buffers are reused once returned, so each frame is checked before its return.
+    for (U8 i = 0; i < 3; i++) {
+        sendPacket(ComCfg::Apid::FW_PACKET_TELEM, 10, i, 0);
+        invoke_to_schedIn(0, 0);
+        ASSERT_EQ(sentOn(0), static_cast<FwSizeType>(i + 1));
+        EXPECT_EQ(getFrameMcCount(frameOn(0, i)), i);
+        EXPECT_EQ(getFrameVcCount(frameOn(0, i)), i);
+        EXPECT_EQ(getSpacePacketSeqCount(frameOn(0, i), 0), i);
+        returnSent(this->fromPortHistory_drvSendOut->size() - 1);
+    }
+    sendPacket(ComCfg::Apid::FW_PACKET_TELEM, 10, 0x30, 1);
+    invoke_to_schedIn(0, 0);
+
+    ASSERT_EQ(sentOn(0), 3U);
+    ASSERT_EQ(sentOn(1), 1U);
+    EXPECT_EQ(getFrameMcCount(frameOn(1, 0)), 0);
+    EXPECT_EQ(getFrameVcCount(frameOn(1, 0)), 0);
+    EXPECT_EQ(getSpacePacketSeqCount(frameOn(1, 0), 0), 0);
+}
+
+void TmFramerTester ::testHoldUntilPermitted() {
+    this->m_permit[1] = false;
+    sendPacket(ComCfg::Apid::FW_PACKET_TELEM, 20, 0x40, 1);
+    // schedIn leaves an unpermitted link's frame open, so later packets join it
+    invoke_to_schedIn(0, 0);
+    ASSERT_from_drvSendOut_SIZE(0);
+    sendPacket(ComCfg::Apid::FW_PACKET_LOG, 20, 0x41, 1);
+    invoke_to_schedIn(0, 0);
+    ASSERT_from_drvSendOut_SIZE(0);
+
+    // Permitted: the next schedIn sends it, with both packets in the one frame
+    this->m_permit[1] = true;
+    invoke_to_schedIn(0, 0);
+    ASSERT_EQ(sentOn(1), 1U);
+    const FwSizeType second = Svc::Ccsds::SpacePacketHeader::SERIALIZED_SIZE + 20;
+    EXPECT_EQ(getSpacePacketApid(frameOn(1, 0), 0), static_cast<U16>(ComCfg::Apid::FW_PACKET_TELEM));
+    EXPECT_EQ(getSpacePacketApid(frameOn(1, 0), second), static_cast<U16>(ComCfg::Apid::FW_PACKET_LOG));
+
+    // A frame closed by a link change while unpermitted is held too, then released on schedIn
+    returnSent(0);
+    this->m_permit[1] = false;
+    sendPacket(ComCfg::Apid::FW_PACKET_TELEM, 20, 0x42, 1);
+    sendPacket(ComCfg::Apid::FW_PACKET_TELEM, 20, 0x43, 0);  // closes link 1's frame: held
+    ASSERT_EQ(sentOn(1), 1U);
+    ASSERT_EQ(this->component.findBuffer(TmFramer::HELD, 1) >= 0, true);
+    this->m_permit[1] = true;
+    invoke_to_schedIn(0, 0);
+    ASSERT_EQ(sentOn(1), 2U);
+}
+
+void TmFramerTester ::testHeldLinkCannotBlockOthers() {
+    // Link 1 may not send. Fill its open frame and offer more: it may not take a second buffer.
+    this->m_permit[1] = false;
+    const FwSizeType maxSize = dataFieldCapacity() - Svc::Ccsds::SpacePacketHeader::SERIALIZED_SIZE;
+    ASSERT_EQ(offerBuffer(ComCfg::Apid::FW_PACKET_FILE, maxSize, 0x50, 1), PacketQueueStatus::QUEUED);
+    ASSERT_EQ(offerBuffer(ComCfg::Apid::FW_PACKET_FILE, maxSize, 0x51, 1), PacketQueueStatus::BUSY);
+    sendPacket(ComCfg::Apid::FW_PACKET_LOG, 20, 0x52, 1);
+    EXPECT_EQ(this->component.m_droppedPackets, 1U);
+    ASSERT_from_drvSendOut_SIZE(0);
+
+    // Link 0 still gets the other buffer, again and again
+    for (U8 i = 0; i < 3; i++) {
+        sendPacket(ComCfg::Apid::FW_PACKET_TELEM, 20, i, 0);
+        invoke_to_schedIn(0, 0);
+        ASSERT_EQ(sentOn(0), static_cast<FwSizeType>(i + 1));
+        returnSent(this->fromPortHistory_drvSendOut->size() - 1);
+    }
+    ASSERT_EQ(sentOn(1), 0U);
+
+    // Once permitted, link 1's held frame goes out, and its refused packet is then taken
+    this->m_permit[1] = true;
+    invoke_to_schedIn(0, 0);
+    ASSERT_EQ(sentOn(1), 1U);
+    EXPECT_EQ(getSpacePacketApid(frameOn(1, 0), 0), static_cast<U16>(ComCfg::Apid::FW_PACKET_FILE));
+    ASSERT_EQ(offerBuffer(ComCfg::Apid::FW_PACKET_FILE, maxSize, 0x51, 1), PacketQueueStatus::QUEUED);
+}
+
+void TmFramerTester ::testHeldFramesKeepOrder() {
+    // Link 1 unpermitted: a held frame (closed by a link change), then a newer open frame
+    this->m_permit[1] = false;
+    sendPacket(ComCfg::Apid::FW_PACKET_TELEM, 20, 0x60, 1);
+    sendPacket(ComCfg::Apid::FW_PACKET_TELEM, 20, 0x61, 0);  // link 1's frame is now held
+    invoke_to_schedIn(0, 0);                                 // link 0's frame goes out
+    ASSERT_EQ(sentOn(0), 1U);
+    returnSent(0);
+
+    // A new link 1 packet is refused while link 1 holds a frame and may not send
+    ASSERT_EQ(offerBuffer(ComCfg::Apid::FW_PACKET_FILE, 30, 0x62, 1), PacketQueueStatus::BUSY);
+
+    // Permitted: a packet now releases the held frame first, then opens a new one
+    this->m_permit[1] = true;
+    ASSERT_EQ(offerBuffer(ComCfg::Apid::FW_PACKET_FILE, 30, 0x62, 1), PacketQueueStatus::QUEUED);
+    ASSERT_EQ(sentOn(1), 1U);
+    returnSent(1);
+    invoke_to_schedIn(0, 0);
+    ASSERT_EQ(sentOn(1), 2U);
+    // Sequence counts show the order: TELEM 0 in the first frame, FILE 0 in the second
+    EXPECT_EQ(getSpacePacketApid(frameOn(1, 0), 0), static_cast<U16>(ComCfg::Apid::FW_PACKET_TELEM));
+    EXPECT_EQ(getSpacePacketApid(frameOn(1, 1), 0), static_cast<U16>(ComCfg::Apid::FW_PACKET_FILE));
+    EXPECT_EQ(getFrameMcCount(frameOn(1, 0)), 0);
+    EXPECT_EQ(getFrameMcCount(frameOn(1, 1)), 1);
+}
+
+void TmFramerTester ::testUnconnectedLinkHolds() {
+    // Constructed without drvConnected: connect link 0 only
+    invoke_to_drvConnected(0);
+    sendPacket(ComCfg::Apid::FW_PACKET_TELEM, 20, 0x70, 1);
+    invoke_to_schedIn(0, 0);
+    ASSERT_from_drvSendOut_SIZE(0);
+    sendPacket(ComCfg::Apid::FW_PACKET_TELEM, 20, 0x71, 0);  // closes link 1's frame: held
+    invoke_to_schedIn(0, 0);
+    ASSERT_EQ(sentOn(0), 1U);
+    ASSERT_EQ(sentOn(1), 0U);
+
+    invoke_to_drvConnected(1);
+    invoke_to_schedIn(0, 0);
+    ASSERT_EQ(sentOn(1), 1U);
+}
+
+// ----------------------------------------------------------------------
+// Handlers for typed from ports
+// ----------------------------------------------------------------------
+
+bool TmFramerTester ::from_linkPermit_handler(FwIndexType portNum) {
+    return this->m_permit[portNum];
+}
+
+void TmFramerTester ::from_drvSendOut_handler(FwIndexType portNum, Fw::Buffer& fwBuffer) {
+    const FwSizeType index = this->fromPortHistory_drvSendOut->size();
+    FW_ASSERT(index < MAX_HISTORY_SIZE, static_cast<FwAssertArgType>(index));
+    this->m_sentPort[index] = portNum;
+    this->pushFromPortEntry_drvSendOut(fwBuffer);
+}
+
 // ----------------------------------------------------------------------
 // Helper functions
 // ----------------------------------------------------------------------
+
+PacketQueueStatus TmFramerTester ::offerBuffer(ComCfg::Apid apid, FwSizeType size, U8 fillValue, FwIndexType link) {
+    U8 bytes[ComCfg::TmFrameFixedSize];
+    FW_ASSERT(size <= sizeof(bytes), static_cast<FwAssertArgType>(size));
+    makePacketBytes(bytes, apid, size, fillValue);
+    Fw::Buffer buffer(bytes, size);
+    return this->invoke_to_bufferPacketIn(link, buffer);
+}
+
+FwSizeType TmFramerTester ::sentOn(FwIndexType link) const {
+    FwSizeType count = 0;
+    for (FwSizeType i = 0; i < this->fromPortHistory_drvSendOut->size(); i++) {
+        if (this->m_sentPort[i] == link) {
+            count++;
+        }
+    }
+    return count;
+}
+
+const U8* TmFramerTester ::frameOn(FwIndexType link, FwSizeType n) const {
+    for (FwSizeType i = 0; i < this->fromPortHistory_drvSendOut->size(); i++) {
+        if (this->m_sentPort[i] == link) {
+            if (n == 0) {
+                return this->fromPortHistory_drvSendOut->at(i).fwBuffer.getData();
+            }
+            n--;
+        }
+    }
+    FW_ASSERT(false, static_cast<FwAssertArgType>(link));
+    return nullptr;
+}
+
+void TmFramerTester ::returnSent(FwSizeType historyIndex) {
+    ASSERT_LT(historyIndex, this->fromPortHistory_drvSendOut->size());
+    const Fw::Buffer& sentConst = this->fromPortHistory_drvSendOut->at(historyIndex).fwBuffer;
+    Fw::Buffer sent(sentConst.getData(), sentConst.getSize());
+    this->invoke_to_drvReturnIn(this->m_sentPort[historyIndex], sent, Drv::ByteStreamStatus::OP_OK);
+}
 
 Fw::ComBuffer TmFramerTester ::makeComBuffer(ComCfg::Apid apid, FwSizeType size, U8 fillValue) {
     // `size` is the on-wire ComBuffer size (matching comPacketQueueIn_handler's spaceNeeded =
@@ -505,9 +729,9 @@ FwSizeType TmFramerTester ::dataFieldCapacity() {
            (Svc::Ccsds::TMHeader::SERIALIZED_SIZE + Svc::Ccsds::TMTrailer::SERIALIZED_SIZE);
 }
 
-void TmFramerTester ::sendPacket(ComCfg::Apid apid, FwSizeType size, U8 fillValue) {
+void TmFramerTester ::sendPacket(ComCfg::Apid apid, FwSizeType size, U8 fillValue, FwIndexType link) {
     Fw::ComBuffer comBuf = makeComBuffer(apid, size, fillValue);
-    this->invoke_to_comPacketQueueIn(0, comBuf, 0);
+    this->invoke_to_comPacketQueueIn(link, comBuf, 0);
 }
 
 void TmFramerTester ::fillActiveBufferToCapacity() {
@@ -529,10 +753,7 @@ void TmFramerTester ::fillActiveBufferToCapacity() {
 }
 
 void TmFramerTester ::returnBuffer(FwIndexType historyIndex) {
-    ASSERT_LT(historyIndex, this->fromPortHistory_drvSendOut->size());
-    const Fw::Buffer& sentConst = this->fromPortHistory_drvSendOut->at(historyIndex).fwBuffer;
-    Fw::Buffer sent(sentConst.getData(), sentConst.getSize());
-    this->invoke_to_drvReturnIn(0, sent, Drv::ByteStreamStatus::OP_OK);
+    this->returnSent(static_cast<FwSizeType>(historyIndex));
 }
 
 U16 TmFramerTester ::getFrameScId(const U8* frameData) {

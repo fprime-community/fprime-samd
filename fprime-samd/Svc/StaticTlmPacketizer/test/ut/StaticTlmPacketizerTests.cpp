@@ -214,6 +214,30 @@ TEST_F(StaticTlmPacketizerTest, PortTrigger) {
     EXPECT_EQ(value, 77U);
 }
 
+TEST_F(StaticTlmPacketizerTest, PortContext) {
+    REQUIREMENT("SAMD21-TLM-006");
+    COMMENT("a pktSendIn call's context goes out with the packet on every connected pktSendOut index");
+    const U32 contexts[] = {0, 1, 2, 0xFFFFFFFF};
+    for (const U32 context : contexts) {
+        ground.reset();
+        sequencer.reset();
+        ground.triggerPacket(0, context);
+        ASSERT_EQ(ground.getPacketCount(), 1U) << context;
+        ASSERT_EQ(sequencer.getPacketCount(), 1U) << context;
+        EXPECT_EQ(ground.getLastPacket().context, context);
+        EXPECT_EQ(sequencer.getLastPacket().context, context);
+    }
+}
+
+TEST_F(StaticTlmPacketizerTest, CommandContext) {
+    REQUIREMENT("SAMD21-TLM-006");
+    COMMENT("a SEND_PKT packet goes out with context 0, whatever the command's sequence number");
+    sendPacket(PACKET_PRIMARY, 7);
+    ASSERT_EQ(ground.getPacketCount(), 1U);
+    EXPECT_EQ(ground.getLastPacket().context, 0U);
+    EXPECT_EQ(ground.getLastResponse().context, 7U);
+}
+
 TEST_F(StaticTlmPacketizerTest, FanOut) {
     REQUIREMENT("SAMD21-TLM-002");
     COMMENT("a packet goes to every connected pktSendOut index, and an unconnected index is skipped");

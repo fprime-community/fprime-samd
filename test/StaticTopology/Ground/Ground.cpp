@@ -38,8 +38,8 @@ void Ground::sendCmd(FwOpcodeType opCode, U32 context, Fw::CmdArgBuffer& args) {
     this->cmdOut_out(0, opCode, context, args);
 }
 
-void Ground::triggerPacket(FwIndexType portNum) {
-    this->pktSendOut_out(portNum, 0);
+void Ground::triggerPacket(FwIndexType portNum, U32 context) {
+    this->pktSendOut_out(portNum, context);
 }
 
 void Ground::reset() {
@@ -90,6 +90,7 @@ void Ground::pktRecvIn_handler(FwIndexType portNum, Fw::ComBuffer& data, U32 con
     FW_ASSERT(this->m_packetCount < HISTORY, static_cast<FwAssertArgType>(this->m_packetCount));
     this->m_packets[this->m_packetCount].port = portNum;
     this->m_packets[this->m_packetCount].data = data;
+    this->m_packets[this->m_packetCount].context = context;
     this->m_packetCount++;
 }
 

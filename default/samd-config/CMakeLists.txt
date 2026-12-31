@@ -6,6 +6,7 @@ register_fprime_config(
         "${CMAKE_CURRENT_LIST_DIR}/Samd21I2cConfig.fpp"
         "${CMAKE_CURRENT_LIST_DIR}/Samd21StaticTlmPacketizerConfig.fpp"
         "${CMAKE_CURRENT_LIST_DIR}/Samd21StaticPrmDbConfig.fpp"
+        "${CMAKE_CURRENT_LIST_DIR}/Samd21TmFramerConfig.fpp"
     HEADERS
         "${CMAKE_CURRENT_LIST_DIR}/RtcDriverConfig.hpp"
         "${CMAKE_CURRENT_LIST_DIR}/DmaDriverConfig.hpp"

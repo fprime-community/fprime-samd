@@ -1,7 +1,7 @@
 # Samd21::TmFramer
 
 Packs downlink packets as CCSDS Space Packets into fixed-length CCSDS TM Transfer Frames and sends
-them to the driver from two static buffers.
+them to one or more drivers (links) from two static buffers.
 
 ## 1. Introduction
 
@@ -27,6 +27,14 @@ The frame layout (data field size, virtual channel, fixed header fields) is defi
 `Svc/TmFrameLayout/TmFrameLayout.hpp` and shared with `Samd21::SyncTmFramer`, so both framers send
 the same frames.
 
+**Links.** One `TmFramer` can serve `Samd21.TmFramerConfig.NUM_LINKS` downlinks (default 1).
+- **Port arrays:** every packet and driver port is an array of that size. The input port index a packet arrives on is its link.
+- **Sharing:**
+  - A frame holds packets for one link only.
+  - Each link keeps its own frame and sequence counts.
+  - The two frame buffers are shared.
+- **Permission:** a link can be held: its `linkPermit` port answers whether it may send now. A held link's frame waits in its buffer until permitted, and a held link may use only one buffer, so it can never block another link.
+
 ## 2. Requirements
 
 | Name                | Description                                                                                                                                                                                                                                                                | Validation |
@@ -50,6 +58,12 @@ the same frames.
 | SAMD21-TMFRAMER-017 | TmFramer shall drop a `comPacketQueueIn` packet shorter than `FwPacketDescriptorType` and count it in the `DroppedPackets` channel, without asserting.                                                                                                                     | Unit Test  |
 | SAMD21-TMFRAMER-018 | TmFramer shall assert on a `bufferPacketIn` packet shorter than `FwPacketDescriptorType`.                                                                                                                                                                                 | Unit Test  |
 | SAMD21-TMFRAMER-019 | TmFramer shall access its frame buffers only inside a `Samd21::CriticalSection`, so `comPacketQueueIn` may be called from an ISR.                                                                                                                                       | Inspection |
+| SAMD21-TMFRAMER-020 | TmFramer shall send each packet received on `comPacketQueueIn[n]` or `bufferPacketIn[n]` in a frame on `drvSendOut[n]` that holds only link `n`'s packets. | Unit Test |
+| SAMD21-TMFRAMER-021 | TmFramer shall close the open frame before adding a packet for a different link. | Unit Test |
+| SAMD21-TMFRAMER-022 | TmFramer shall keep separate Master and Virtual Channel Frame Counts and per-APID sequence counts for each link. | Unit Test |
+| SAMD21-TMFRAMER-023 | TmFramer shall not send a frame for a link whose `linkPermit` is connected and answers false; it shall send it on the first `schedIn` or packet after the link answers true. An unconnected `linkPermit` index shall always permit. | Unit Test |
+| SAMD21-TMFRAMER-024 | TmFramer shall let a link that may not send (unpermitted, or `drvConnected` not received) use at most one frame buffer, refusing further packets for it (dropped and counted on `comPacketQueueIn`, `BUSY` on `bufferPacketIn`), so another link can always get the other buffer. | Unit Test |
+| SAMD21-TMFRAMER-025 | TmFramer shall send each link's frames in the order they were closed. | Unit Test |
 
 ## 3. Design
 
@@ -93,30 +107,53 @@ the project's `ComCfg.fpp`), since its APID is read from those bytes. A shorter 
 
 ### Buffer states
 
-Each of the two buffers is `IDLE`, `ACTIVE` (being filled) or `TRANSMITTING` (owned by the driver).
+Each of the two buffers is in one of four states. A buffer records the link its frame is for.
+
+| State          | Meaning                                                                 |
+| -------------- | ----------------------------------------------------------------------- |
+| `IDLE`         | Free for a new frame                                                    |
+| `ACTIVE`       | The open frame, being filled. At most one buffer is `ACTIVE`.           |
+| `HELD`         | Closed (idle fill, counts and CRC written), waiting for its link to be allowed to send |
+| `TRANSMITTING` | Owned by the driver until `drvReturnIn`                                 |
+
+A link **may send** when its `drvConnected` has been received and its `linkPermit` (if connected)
+answers true. There is no "active buffer" index: the open frame is the buffer in `ACTIVE`, and a
+new frame takes whichever buffer is `IDLE`. A held frame breaks strict alternation between the
+two buffers, so the next free buffer is not always "the other one".
 
 | Event              | Effect                                                                                                                                  |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `comPacketQueueIn` | Packet appended to the active buffer, closing and sending it first if needed. Dropped and counted if no buffer is free.                 |
-| `bufferPacketIn`   | Same as `comPacketQueueIn`, but returns `QUEUED`, or `BUSY` with nothing copied if no buffer is free.                                   |
-| `schedIn`          | Telemetry written; active buffer closed and sent if it holds data and the other buffer is not `TRANSMITTING`. No effect before `drvConnected`. |
-| `drvReturnIn`      | Matching buffer back to `IDLE`, empty. The status is not checked.                                                                       |
-| `drvConnected`     | Sending enabled. Until then packets accumulate in the active frame; one that does not fit gets no buffer, as below.                     |
+| `comPacketQueueIn[n]` | Held frames whose link may now send go out first. Packet appended to the open frame if it is link `n`'s and the packet fits; otherwise the open frame is closed and a new one started. Dropped and counted if no buffer is free for it. |
+| `bufferPacketIn[n]`   | Same as `comPacketQueueIn`, but returns `QUEUED`, or `BUSY` with nothing copied if no buffer is free for it.                                   |
+| `schedIn`          | Held frames whose link may now send go out. Then the open frame is closed and sent if its link may send and no frame is `TRANSMITTING`. Telemetry written once any link's driver has connected. |
+| `drvReturnIn[n]`      | Matching buffer back to `IDLE`, empty. Asserts if the buffer was sent to another link. The status is not checked.                                                                       |
+| `drvConnected[n]`     | Link `n` may send from now on (subject to its `linkPermit`).                     |
 
 ```mermaid
 stateDiagram-v2
     [*] --> IDLE
     IDLE --> ACTIVE: packet appended
     ACTIVE --> ACTIVE: packet fits
-    ACTIVE --> TRANSMITTING: schedIn / packet does not fit
+    ACTIVE --> TRANSMITTING: closed, link may send
+    ACTIVE --> HELD: closed, link may not send
+    HELD --> TRANSMITTING: link may send (schedIn or next packet)
     TRANSMITTING --> IDLE: drvReturnIn
 ```
 
-When a packet does not fit, the active buffer is sent even if the other one is still in flight, so
-both can be `TRANSMITTING` at once. The packet then gets no buffer: `comPacketQueueIn` drops it,
-`bufferPacketIn` returns `BUSY`. Before `drvConnected` the active buffer cannot be sent, so a
-packet that does not fit gets no buffer the same way, and the full frame waits for the first
-`schedIn` after `drvConnected`.
+**Closing a frame.** The open frame is closed when a packet does not fit in it, when a packet for
+another link arrives, or by `schedIn`.
+- **When the link may send:** a frame closed by a packet goes out at once, even if the other buffer is still in flight, so both can be `TRANSMITTING` and the driver queues the second. On a single link this keeps the UART busy back to back.
+- **When the link may not send:** the frame becomes `HELD`.
+- **On `schedIn`:** an open frame is sent only when nothing is in flight. A partly full frame waiting in the driver's queue would not reach the wire any sooner, and waiting lets it collect more packets.
+- **For a link that may not send:** `schedIn` leaves its open frame open, so later packets for that link join it and the held frame carries as much data as it can.
+
+**One buffer per held link.** A link that may not send may use only one buffer, either `ACTIVE` or `HELD`.
+- **Starting a second one is refused:** a packet that would close its full frame to start a second, or start a new frame while one of its frames is `HELD`, gets no buffer. `comPacketQueueIn` drops it and `bufferPacketIn` returns `BUSY`.
+- **Why:** the other buffer stays free, so a held link can never block another link.
+- **Before `drvConnected`:** this is also the behavior. The full frame waits, and goes out on the first `schedIn` after `drvConnected`.
+
+**Order.** Held frames are released before anything newer is added or sent, so each link's frames
+leave in the order they were closed.
 
 ### Concurrency
 
@@ -128,41 +165,50 @@ at most `ComCfg::TmFrameFixedSize` bytes. `schedIn` copies the counters inside t
 writes telemetry after it, so interrupts are not masked while telemetry is sent. `drvSendOut` is
 called inside the section, so the driver's send must not wait for an interrupt.
 
+`linkPermit` is also called inside the section, possibly from an ISR path. Its handler must only
+read state already in memory (a flag or a count) and must not call other ports.
+
 ### Frame counts
 
-There is one master channel and one virtual channel, so the Master Channel and Virtual Channel Frame
-Counts are both `U8` and always equal.
+Each link is its own master channel with one virtual channel, so a link's Master Channel and
+Virtual Channel Frame Counts are both `U8` and always equal. Each link also has its own per-APID
+sequence count table. A ground station on one link therefore sees gap-free counts, whatever the
+other links send.
 
 ## 4. Ports
 
 | Kind         | Name               | Port Type             | Usage                                                         |
 | ------------ | ------------------ | --------------------- | ------------------------------------------------------------- |
-| `sync input` | `comPacketQueueIn` | `Fw.Com`              | Packet to frame; dropped if no buffer is free                 |
-| `sync input` | `bufferPacketIn`   | `Samd21.PacketQueue`  | Packet to frame; copied before return; `BUSY` if no buffer is free |
-| `sync input` | `schedIn`          | `Svc.Sched`           | Send the active frame and write telemetry                     |
-| `sync input` | `drvConnected`     | `Drv.ByteStreamReady` | Driver ready; enables sending                                 |
-| `output`     | `drvSendOut`       | `Fw.BufferSend`       | One TM frame of `ComCfg::TmFrameFixedSize` bytes to the driver |
-| `sync input` | `drvReturnIn`      | `Drv.ByteStreamData`  | Driver hands a sent frame back                                |
+| `sync input` | `comPacketQueueIn` `[NUM_LINKS]` | `Fw.Com`              | Packet for link `n`; dropped if no buffer is free for it      |
+| `sync input` | `bufferPacketIn` `[NUM_LINKS]`   | `Samd21.PacketQueue`  | Packet for link `n`; copied before return; `BUSY` if no buffer is free for it |
+| `sync input` | `schedIn`          | `Svc.Sched`           | Send held and open frames whose link may send; write telemetry |
+| `sync input` | `drvConnected` `[NUM_LINKS]`     | `Drv.ByteStreamReady` | Link `n`'s driver ready; enables sending on it              |
+| `output`     | `drvSendOut` `[NUM_LINKS]`       | `Fw.BufferSend`       | One TM frame of `ComCfg::TmFrameFixedSize` bytes to link `n`'s driver |
+| `sync input` | `drvReturnIn` `[NUM_LINKS]`      | `Drv.ByteStreamData`  | Link `n`'s driver hands a sent frame back                   |
+| `output`     | `linkPermit` `[NUM_LINKS]`       | `Samd21.LinkPermit`   | Optional. Whether link `n` may send now; unconnected = always |
 
 Standard `timeGetOut` and telemetry ports are also present.
 
-`Samd21.PacketQueue` and `Samd21.PacketQueueStatus` are defined in `Svc/Types/Types.fpp`.
+`Samd21.PacketQueue`, `Samd21.PacketQueueStatus` and `Samd21.LinkPermit` are defined in
+`Svc/Types/Types.fpp`.
 
 ## 5. Telemetry
 
 | Name                | Type  | Update          | Description                                                                         |
 | ------------------- | ----- | --------------- | ----------------------------------------------------------------------------------- |
-| `DroppedPackets`    | `U32` | Each `schedIn`  | `comPacketQueueIn` packets dropped since boot: no buffer free, or shorter than `FwPacketDescriptorType` |
-| `ApidOverflowCount` | `U8`  | Each `schedIn`  | Packets from an APID beyond `MAX_TRACKED_APIDS`, sent with sequence count 0, since boot |
+| `DroppedPackets`    | `U32` | Each `schedIn`  | `comPacketQueueIn` packets dropped since boot, all links: no buffer free, or shorter than `FwPacketDescriptorType` |
+| `ApidOverflowCount` | `U8`  | Each `schedIn`  | Packets from an APID beyond `MAX_TRACKED_APIDS` on their link, sent with sequence count 0, since boot, all links |
 
-Both are written only after `drvConnected`, and the channels are `update on change`. `bufferPacketIn`
-packets refused with `BUSY` are not counted. The component has no commands, events or parameters.
+Both are written only after any link's `drvConnected`, and the channels are `update on change`.
+`bufferPacketIn` packets refused with `BUSY` are not counted. The component has no commands, events
+or parameters.
 
 ## 6. Configuration
 
 | Constant                         | Location                       | Meaning                                                                |
 | -------------------------------- | ------------------------------ | ---------------------------------------------------------------------- |
 | `ComCfg::TmFrameFixedSize`       | `ComCfg.fpp`                   | Frame size. Memory cost is twice this.                                 |
+| `Samd21.TmFramerConfig.NUM_LINKS` | `samd-config/Samd21TmFramerConfig.fpp` | Downlinks served; size of every per-link port array (default 1, at most 255). Each link adds a sequence count table and frame counts. |
 | `ComCfg::SpacecraftId`           | `ComCfg.fpp`                   | Spacecraft ID in every frame                                           |
 | `FramerConfig::MAX_TRACKED_APIDS` | `samd-config/FramerConfig.hpp` | APIDs with their own sequence count (default 4, at most 255)           |
 | `TmFrameLayout::VIRTUAL_CHANNEL_ID` | `Svc/TmFrameLayout/TmFrameLayout.hpp` | Virtual channel of every frame (1). Must match the `ComCfg.FrameContext` `vcId` default; the unit tests check this. |
@@ -190,8 +236,29 @@ connections Downlink {
 }
 ```
 
-- `drvConnected` must be connected, or nothing is ever sent. `Samd21.UsartDriver` signals it from
-  `configure()`.
+With `NUM_LINKS` above 1, connect each link's ports at the same index and choose the link with
+the input port index:
+
+```fpp
+connections Downlink {
+    router.droneOut -> framer.comPacketQueueIn[0]
+    router.arkeOut  -> framer.comPacketQueueIn[1]
+
+    droneDriver.ready -> framer.drvConnected[0]
+    framer.drvSendOut[0] -> droneDriver.$send
+    droneDriver.sendReturnOut -> framer.drvReturnIn[0]
+    arkeDriver.ready -> framer.drvConnected[1]
+    framer.drvSendOut[1] -> arkeDriver.$send
+    arkeDriver.sendReturnOut -> framer.drvReturnIn[1]
+
+    framer.linkPermit[1] -> arkeManager.permit
+}
+```
+
+An unindexed connection lands on index 0.
+
+- `drvConnected` must be connected for every link used, or that link never sends.
+  `Samd21.UsartDriver` signals it from `configure()`.
 - `schedIn` must be connected, or frames are sent only when they fill.
 - `drvSendOut` must go to a driver that returns every buffer on `drvReturnIn`, including on failure,
   and accepts two outstanding buffers. A buffer that is never returned stops the downlink after the
@@ -205,8 +272,11 @@ connections Downlink {
 
 - A frame the driver fails to send (failure status on `drvReturnIn`) is not retried or counted. Its
   packets are lost.
-- Packets received before `drvConnected` are held in one frame. Any that do not fit in it are
-  dropped (`comPacketQueueIn`) or refused (`bufferPacketIn`).
+- Packets for a link that may not send (before `drvConnected`, or unpermitted) are held in one
+  frame. Any that do not fit in it are dropped (`comPacketQueueIn`) or refused (`bufferPacketIn`).
+- A held frame keeps a buffer, so while one link is held the other links have one buffer left and
+  are no longer double-buffered.
+- Every link shares one frame size, spacecraft ID and virtual channel.
 - Interrupts are masked while a frame is closed (idle fill and CRC-16 over up to
   `ComCfg::TmFrameFixedSize` bytes), which delays other ISRs by that long.
 - Packets on `comPacketQueueIn` are dropped silently apart from `DroppedPackets`. There is no
@@ -214,4 +284,3 @@ connections Downlink {
 - A packet is never split across frames, so up to `MAX_PACKET_SIZE` bytes of a frame may be idle fill
   when a large packet follows a small one.
 - One virtual channel only. `Fw.Com` context and `ComCfg.FrameContext` are not used.
-- `drvSendOut` is always invoked on port 0.

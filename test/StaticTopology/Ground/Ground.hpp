@@ -25,6 +25,7 @@ class Ground final : public GroundComponentBase {
     struct Packet {
         FwIndexType port;
         Fw::ComBuffer data;
+        U32 context;
     };
 
     explicit Ground(const char* const compName);
@@ -39,8 +40,8 @@ class Ground final : public GroundComponentBase {
     //! Send a command through the dispatcher's Fw.Cmd sequencer port
     void sendCmd(FwOpcodeType opCode, U32 context, Fw::CmdArgBuffer& args);
 
-    //! Trigger packet port portNum on the packetizer
-    void triggerPacket(FwIndexType portNum);
+    //! Trigger packet port portNum on the packetizer, with a call context
+    void triggerPacket(FwIndexType portNum, U32 context = 0);
 
     //! Clear the histories
     void reset();

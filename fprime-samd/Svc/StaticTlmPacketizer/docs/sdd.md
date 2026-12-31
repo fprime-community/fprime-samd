@@ -21,6 +21,7 @@ applies.
 | SAMD21-TLM-003 | Shall serialize each packet as packet descriptor, packet id, current time, then payload. | Wire compatibility with `Svc::TlmPacketizer`. | Unit Test |
 | SAMD21-TLM-004 | Shall reject an unknown packet id with a `PacketNotFound` warning and an `EXECUTION_ERROR` response, emitting no packet. | `SEND_PKT` takes ground input. | Unit Test |
 | SAMD21-TLM-005 | Shall require no runtime configuration, allocator, or task. | Baremetal deployments have no allocator. | Code inspection |
+| SAMD21-TLM-006 | Shall send each packet requested on `pktSendIn` with that call's context on every `pktSendOut` call, and each packet requested by `SEND_PKT` with context 0. | Lets a downstream router send a packet to the link of the component that asked for it. | Unit Test |
 
 ## Ports
 
@@ -28,9 +29,9 @@ applies.
 
 | Name | Kind | Type | Size | Description |
 |---|---|---|---|---|
-| `pktSendIn` | sync input | `Svc.Sched` | `NUM_TLM_PACKETS` | Send the packet whose id is the port index |
+| `pktSendIn` | sync input | `Svc.Sched` | `NUM_TLM_PACKETS` | Send the packet whose id is the port index; the call's context goes out with it |
 | `tlmRecvIn` | sync input | `Fw.Tlm` | 1 | Channel updates; the value is copied into every packet holding the channel |
-| `pktSendOut` | output | `Fw.Com` | `NUM_PKT_OUT` | Packet output; every connected index gets a copy of every packet sent |
+| `pktSendOut` | output | `Fw.Com` | `NUM_PKT_OUT` | Packet output; every connected index gets a copy of every packet sent, with the requester's context |
 | `timeCaller` | time get | `Fw.Time` | 1 | Packet time tag |
 
 Plus the standard command (`cmdIn`, `cmdRegOut`, `cmdResponseOut`) and event (`logOut`,
@@ -60,6 +61,12 @@ a flight-computer path:
 - the payload
 
 Every send emits the whole packet — there is no on-change, rate, or section logic.
+
+**Context.** Each `pktSendOut` call carries a context:
+- **`pktSendIn` requests:** the context of that `pktSendIn` call.
+- **`SEND_PKT` requests:** 0.
+
+The packetizer gives the value no meaning. A deployment can use it to say who asked for the packet, so a router after the packetizer can send it to that requester's downlink.
 
 Failure modes:
 

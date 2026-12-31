@@ -28,8 +28,9 @@ StaticTlmPacketizer::~StaticTlmPacketizer() {}
 // ----------------------------------------------------------------------
 
 void StaticTlmPacketizer::pktSendIn_handler(FwIndexType portNum, U32 context) {
-    // An unknown packet id is already reported by sendPkt() as PacketNotFound
-    (void)this->sendPkt(static_cast<FwTlmPacketizeIdType>(portNum));
+    // An unknown packet id is already reported by sendPkt() as PacketNotFound. The caller's
+    // context goes out with the packet, so a downstream router can tell who asked for it.
+    (void)this->sendPkt(static_cast<FwTlmPacketizeIdType>(portNum), context);
 }
 
 void StaticTlmPacketizer::tlmRecvIn_handler(FwIndexType portNum,
@@ -44,12 +45,13 @@ void StaticTlmPacketizer::tlmRecvIn_handler(FwIndexType portNum,
 // ----------------------------------------------------------------------
 
 void StaticTlmPacketizer::SEND_PKT_cmdHandler(FwOpcodeType opCode, U32 cmdSeq, FwTlmPacketizeIdType id) {
-    auto status = this->sendPkt(id);
+    // A commanded packet carries context 0
+    auto status = this->sendPkt(id, 0);
     this->cmdResponse_out(opCode, cmdSeq,
                           status == Fw::Success::SUCCESS ? Fw::CmdResponse::OK : Fw::CmdResponse::EXECUTION_ERROR);
 }
 
-Fw::Success StaticTlmPacketizer::sendPkt(FwTlmPacketizeIdType id) {
+Fw::Success StaticTlmPacketizer::sendPkt(FwTlmPacketizeIdType id, U32 context) {
     Fw::ComBuffer pkt;
     Fw::Time now = getTime();
 
@@ -74,10 +76,10 @@ Fw::Success StaticTlmPacketizer::sendPkt(FwTlmPacketizeIdType id) {
         // Make sure the packet fits in a ComBuffer
         FW_ASSERT(status == Fw::FW_SERIALIZE_OK, status);
 
-        // Transmit to every connected receiver
+        // Transmit to every connected receiver, with the requester's context
         for (FwIndexType i = 0; i < NUM_PKTSENDOUT_OUTPUT_PORTS; i++) {
             if (this->isConnected_pktSendOut_OutputPort(i)) {
-                this->pktSendOut_out(i, pkt, 0);
+                this->pktSendOut_out(i, pkt, context);
             }
         }
 
