@@ -3,7 +3,7 @@
 ==============================================================================
 PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (0.70s)
 ==============================================================================
-[STest::Random] Generated seed 527335 from system time
+[STest::Random] Generated seed 846150 from system time
 [==========] Running 12 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 9 tests from Nominal
@@ -65,7 +65,7 @@ PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (0.70s)
 (RQ)       SAMD21-RGDRIVER-006
 ***************************************
 [       OK ] Nominal.testLargeCommonDivisors (0 ms)
-[----------] 9 tests from Nominal (27 ms total)
+[----------] 9 tests from Nominal (29 ms total)
 
 [----------] 3 tests from OffNominal
 [ RUN      ] OffNominal.testNotConfiguredAsserts
@@ -79,16 +79,16 @@ PASSED  fprime-samd_Svc_PassiveRateGroupDriver_ut_exe  (0.70s)
 ***************************************
 (RQ)       SAMD21-RGDRIVER-006
 ***************************************
-[       OK ] OffNominal.testOffsetNotBelowDivisorAsserts (381 ms)
+[       OK ] OffNominal.testOffsetNotBelowDivisorAsserts (387 ms)
 [ RUN      ] OffNominal.testRolloverOverflowAsserts
 
 ***************************************
 (RQ)       SAMD21-RGDRIVER-006
 ***************************************
-[       OK ] OffNominal.testRolloverOverflowAsserts (132 ms)
-[----------] 3 tests from OffNominal (649 ms total)
+[       OK ] OffNominal.testRolloverOverflowAsserts (129 ms)
+[----------] 3 tests from OffNominal (652 ms total)
 
 [----------] Global test environment tear-down
-[==========] 12 tests from 2 test suites ran. (677 ms total)
+[==========] 12 tests from 2 test suites ran. (681 ms total)
 [  PASSED  ] 12 tests.
 

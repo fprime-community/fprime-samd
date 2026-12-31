@@ -3,7 +3,7 @@
 ==============================================================================
 PASSED  fprime-samd_Drv_I2cDriver_ut_exe  (0.05s)
 ==============================================================================
-[STest::Random] Generated seed 128448 from system time
+[STest::Random] Generated seed 327316 from system time
 [==========] Running 40 tests from 10 test suites.
 [----------] Global test environment set-up.
 [----------] 3 tests from Configure
@@ -370,8 +370,8 @@ a DMA reply while IDLE is silently ignored
 ***************************************
 (RQ)       SAMD21-I2C-006: The I2cDriver shall deliver completion callbacks only for transactions it has in flight (a DMA reply while IDLE is ignored)
 ***************************************
-[       OK ] DmaReply.IdleIgnored (0 ms)
-[----------] 3 tests from DmaReply (1 ms total)
+[       OK ] DmaReply.IdleIgnored (1 ms)
+[----------] 3 tests from DmaReply (2 ms total)
 
 [----------] 3 tests from Boundary
 [ RUN      ] Boundary.WriteMaxPayload

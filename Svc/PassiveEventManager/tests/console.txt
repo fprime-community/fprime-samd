@@ -1,9 +1,9 @@
 # unit-test console output: Svc/PassiveEventManager
 
 ==============================================================================
-PASSED  fprime-samd_Svc_PassiveEventManager_ut_exe  (0.05s)
+PASSED  fprime-samd_Svc_PassiveEventManager_ut_exe  (0.06s)
 ==============================================================================
-[STest::Random] Generated seed 185216 from system time
+[STest::Random] Generated seed 318808 from system time
 [==========] Running 9 tests from 3 test suites.
 [----------] Global test environment set-up.
 [----------] 5 tests from Nominal
@@ -37,7 +37,7 @@ PASSED  fprime-samd_Svc_PassiveEventManager_ut_exe  (0.05s)
 (RQ)       SAMD21-PASSIVEEVENTMANAGER-005: PassiveEventManager shall send a FATAL event's packet before announcing it, so the packet is out before the fatal handler takes over
 ***************************************
 [       OK ] Nominal.testFatalPacketBeforeAnnounce (0 ms)
-[----------] 5 tests from Nominal (4 ms total)
+[----------] 5 tests from Nominal (5 ms total)
 
 [----------] 1 test from Random
 [ RUN      ] Random.testRandomEvents
@@ -45,8 +45,8 @@ PASSED  fprime-samd_Svc_PassiveEventManager_ut_exe  (0.05s)
 ***************************************
 Random events of random severity and size; every one is sent, only FATALs are announced
 ***************************************
-[       OK ] Random.testRandomEvents (21 ms)
-[----------] 1 test from Random (21 ms total)
+[       OK ] Random.testRandomEvents (31 ms)
+[----------] 1 test from Random (31 ms total)
 
 [----------] 3 tests from OffNominal
 [ RUN      ] OffNominal.testOversizedEventDropped
@@ -70,6 +70,6 @@ Random events of random severity and size; every one is sent, only FATALs are an
 [----------] 3 tests from OffNominal (0 ms total)
 
 [----------] Global test environment tear-down
-[==========] 9 tests from 3 test suites ran. (27 ms total)
+[==========] 9 tests from 3 test suites ran. (37 ms total)
 [  PASSED  ] 9 tests.
 

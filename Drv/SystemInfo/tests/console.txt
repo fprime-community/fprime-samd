@@ -3,10 +3,10 @@
 ==============================================================================
 PASSED  fprime-samd_Drv_SystemInfo_ut_exe  (0.02s)
 ==============================================================================
-[STest::Random] Generated seed 828984 from system time
-[==========] Running 6 tests from 1 test suite.
+[STest::Random] Generated seed 966572 from system time
+[==========] Running 8 tests from 1 test suite.
 [----------] Global test environment set-up.
-[----------] 6 tests from Nominal
+[----------] 8 tests from Nominal
 [ RUN      ] Nominal.testEmitSystemInfoReportsResetReason
 
 ***************************************
@@ -19,6 +19,18 @@ PASSED  fprime-samd_Drv_SystemInfo_ut_exe  (0.02s)
 (RQ)       SAMD21-HEALTH-002: SystemInfo shall report the build commits of the project, fprime and fprime-samd
 ***************************************
 [       OK ] Nominal.testCommitStampsAreReported (0 ms)
+[ RUN      ] Nominal.testSerialNumberIsReported
+
+***************************************
+(RQ)       SAMD21-HEALTH-004: SystemInfo shall report the 128-bit factory serial number when emit() is called
+***************************************
+[       OK ] Nominal.testSerialNumberIsReported (0 ms)
+[ RUN      ] Nominal.testReportCommand
+
+***************************************
+(RQ)       SAMD21-HEALTH-005: SystemInfo shall report its system information on receipt of the REPORT command
+***************************************
+[       OK ] Nominal.testReportCommand (0 ms)
 [ RUN      ] Nominal.testHardwareQueriedOncePerCommand
 [       OK ] Nominal.testHardwareQueriedOncePerCommand (0 ms)
 [ RUN      ] Nominal.testRepeatedEmit
@@ -31,9 +43,9 @@ PASSED  fprime-samd_Drv_SystemInfo_ut_exe  (0.02s)
 [       OK ] Nominal.testResetCommand (0 ms)
 [ RUN      ] Nominal.testResetCommandRepeated
 [       OK ] Nominal.testResetCommandRepeated (0 ms)
-[----------] 6 tests from Nominal (2 ms total)
+[----------] 8 tests from Nominal (2 ms total)
 
 [----------] Global test environment tear-down
-[==========] 6 tests from 1 test suite ran. (2 ms total)
-[  PASSED  ] 6 tests.
+[==========] 8 tests from 1 test suite ran. (2 ms total)
+[  PASSED  ] 8 tests.
 

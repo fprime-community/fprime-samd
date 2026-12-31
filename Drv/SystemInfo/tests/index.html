@@ -32,10 +32,10 @@ pre {
   white-space: pre-wrap; word-break: break-word;
 }
 .empty { color: #57606a; padding: 0.75rem 1rem; border-top: 1px solid #d0d7de; margin: 0; }
-</style></head><body><h1>Unit-test console output &mdash; <code>Drv/SystemInfo</code></h1><div class="meta"><span class="pill passed">passed</span> 1 passed &middot; 0.02s &middot; <a href="../../../index.html">← back to the module list</a> &middot; <a href="console.txt">plain text</a></div><details><summary><span class="pill passed">passed</span><span class="name">fprime-samd_Drv_SystemInfo_ut_exe</span><span class="time">0.02s</span></summary><pre>[STest::Random] Generated seed 828984 from system time
-[==========] Running 6 tests from 1 test suite.
+</style></head><body><h1>Unit-test console output &mdash; <code>Drv/SystemInfo</code></h1><div class="meta"><span class="pill passed">passed</span> 1 passed &middot; 0.02s &middot; <a href="../../../index.html">← back to the module list</a> &middot; <a href="console.txt">plain text</a></div><details><summary><span class="pill passed">passed</span><span class="name">fprime-samd_Drv_SystemInfo_ut_exe</span><span class="time">0.02s</span></summary><pre>[STest::Random] Generated seed 966572 from system time
+[==========] Running 8 tests from 1 test suite.
 [----------] Global test environment set-up.
-[----------] 6 tests from Nominal
+[----------] 8 tests from Nominal
 [ RUN      ] Nominal.testEmitSystemInfoReportsResetReason
 
 ***************************************
@@ -48,6 +48,18 @@ pre {
 (RQ)       SAMD21-HEALTH-002: SystemInfo shall report the build commits of the project, fprime and fprime-samd
 ***************************************
 [       OK ] Nominal.testCommitStampsAreReported (0 ms)
+[ RUN      ] Nominal.testSerialNumberIsReported
+
+***************************************
+(RQ)       SAMD21-HEALTH-004: SystemInfo shall report the 128-bit factory serial number when emit() is called
+***************************************
+[       OK ] Nominal.testSerialNumberIsReported (0 ms)
+[ RUN      ] Nominal.testReportCommand
+
+***************************************
+(RQ)       SAMD21-HEALTH-005: SystemInfo shall report its system information on receipt of the REPORT command
+***************************************
+[       OK ] Nominal.testReportCommand (0 ms)
 [ RUN      ] Nominal.testHardwareQueriedOncePerCommand
 [       OK ] Nominal.testHardwareQueriedOncePerCommand (0 ms)
 [ RUN      ] Nominal.testRepeatedEmit
@@ -60,9 +72,9 @@ pre {
 [       OK ] Nominal.testResetCommand (0 ms)
 [ RUN      ] Nominal.testResetCommandRepeated
 [       OK ] Nominal.testResetCommandRepeated (0 ms)
-[----------] 6 tests from Nominal (2 ms total)
+[----------] 8 tests from Nominal (2 ms total)
 
 [----------] Global test environment tear-down
-[==========] 6 tests from 1 test suite ran. (2 ms total)
-[  PASSED  ] 6 tests.
+[==========] 8 tests from 1 test suite ran. (2 ms total)
+[  PASSED  ] 8 tests.
 </pre></details></body></html>

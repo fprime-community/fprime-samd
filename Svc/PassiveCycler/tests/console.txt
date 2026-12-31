@@ -3,7 +3,7 @@
 ==============================================================================
 PASSED  fprime-samd_Svc_PassiveCycler_ut_exe  (0.03s)
 ==============================================================================
-[STest::Random] Generated seed 220091 from system time
+[STest::Random] Generated seed 544729 from system time
 [==========] Running 6 tests from 2 test suites.
 [----------] Global test environment set-up.
 [----------] 5 tests from Nominal
@@ -46,7 +46,7 @@ PASSED  fprime-samd_Svc_PassiveCycler_ut_exe  (0.03s)
 ***************************************
 (RQ)       SAMD21-PASSIVECYCLER-003: Every connected consumer shall be called on every pass, including after an earlier consumer in the same pass returned true
 ***************************************
-[       OK ] Nominal.testRandomWork (9 ms)
+[       OK ] Nominal.testRandomWork (8 ms)
 [ RUN      ] Nominal.testUnconnectedPorts
 
 ***************************************
@@ -56,7 +56,7 @@ PASSED  fprime-samd_Svc_PassiveCycler_ut_exe  (0.03s)
 ***************************************
 (RQ)       SAMD21-PASSIVECYCLER-004: cycle() shall skip unconnected cycleOut ports, and shall return without calling anything when no port is connected
 ***************************************
-[       OK ] Nominal.testUnconnectedPorts (4 ms)
+[       OK ] Nominal.testUnconnectedPorts (3 ms)
 [----------] 5 tests from Nominal (13 ms total)
 
 [----------] 1 test from OffNominal
@@ -69,6 +69,6 @@ PASSED  fprime-samd_Svc_PassiveCycler_ut_exe  (0.03s)
 [----------] 1 test from OffNominal (0 ms total)
 
 [----------] Global test environment tear-down
-[==========] 6 tests from 2 test suites ran. (14 ms total)
+[==========] 6 tests from 2 test suites ran. (13 ms total)
 [  PASSED  ] 6 tests.
 
